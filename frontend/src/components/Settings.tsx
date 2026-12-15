@@ -5,16 +5,18 @@ import { MESSAGES, type Messages } from "../messages";
 import type { CertInfo, Config, IseNode, LlmModel, Status, TrustImport } from "../types";
 import type { Service } from "./Header";
 
-type Tab = "llm" | "ise" | "collector" | "lang";
+type Tab = "llm" | "ise" | "collector" | "splunk" | "ti" | "lang";
 type Sub = "cluster" | "pxgrid" | "advanced";
 // Each settings page (a menu, or an ISE sub-tab) has its own status bar and test button.
-type Page = "llm" | "ise:cluster" | "ise:pxgrid" | "ise:advanced" | "collector" | "lang";
-type Svc = "llm" | "ise" | "pxgrid" | "collector";
+type Page = "llm" | "ise:cluster" | "ise:pxgrid" | "ise:advanced" | "collector" | "splunk" | "ti" | "lang";
+type Svc = "llm" | "ise" | "pxgrid" | "collector" | "splunk" | "threat_intel";
 type Kind = "text" | "password" | "number" | "select" | "toggle" | "list" | "file";
 type UploadKind = "ca" | "client_cert" | "client_key";
 type Tone = "ok" | "error" | "warn" | "info" | "muted";
 
-const PAGE_SVC: Partial<Record<Page, Svc>> = { llm: "llm", "ise:cluster": "ise", "ise:pxgrid": "pxgrid", collector: "collector" };
+const PAGE_SVC: Partial<Record<Page, Svc>> = {
+  llm: "llm", "ise:cluster": "ise", "ise:pxgrid": "pxgrid", collector: "collector", splunk: "splunk", ti: "threat_intel",
+};
 const SECRET_MASK = "********";
 
 interface Field {
@@ -204,6 +206,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
     if (x === "llm") return status.llm.online;
     if (x === "ise") return status.ise.online;
     if (x === "pxgrid") return status.ise.pxgrid.error ? false : null;
+    if (x === "splunk") return status.splunk.enabled ? status.splunk.online : null;
+    if (x === "threat_intel") return status.threat_intel.enabled ? !status.threat_intel.feeds.some((f) => !f.ok) : null;
     return status.netflow.online;
   };
 
@@ -224,7 +228,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   const sections = useMemo(() => {
     if (!cfg) return null;
     const { isInt, host, absPath, url } = checks(s);
-    const L = s.llm, I = s.ise, C = s.collector, G = s.lang;
+    const L = s.llm, I = s.ise, C = s.collector, G = s.lang, SP = s.splunk, TI = s.ti;
+    const sp = cfg.splunk, ti = cfg.threat_intel;
     const local = localProvider(cfg.llm.provider);
     const px = cfg.ise.pxgrid;
     const nodeOk = nodes.st === "ok" && nodes.pan === cfg.ise.pan.trim();
@@ -412,6 +417,46 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           },
         ],
       },
+      splunk: {
+        label: SP.label, title: SP.title, desc: SP.desc,
+        sections: [
+          {
+            title: SP.hec,
+            fields: [
+              { path: "splunk.enabled", label: SP.enabled, kind: "toggle", help: SP.enabledHelp },
+              { path: "splunk.hec_url", label: SP.url, required: sp.enabled, mono: true, check: url, help: SP.urlHelp,
+                placeholder: "https://splunk.example.local:8088" },
+              { path: "splunk.hec_token", label: SP.token, kind: "password", required: sp.enabled, help: SP.tokenHelp },
+              { path: "splunk.index", label: SP.index, mono: true, help: SP.indexHelp },
+              { path: "splunk.sourcetype", label: SP.sourcetype, required: true, mono: true },
+              { path: "splunk.source", label: SP.source, required: true, mono: true },
+            ],
+          },
+          {
+            title: SP.tls,
+            fields: [
+              { path: "splunk.verify_tls", label: SP.verifyTls, kind: "toggle" },
+              sp.verify_tls && { path: "splunk.ca_cert", label: SP.caCert, mono: true, check: absPath, help: SP.caCertHelp },
+              { path: "splunk.flush_seconds", label: SP.flush, kind: "number", mono: true, check: isInt(1, 300) },
+            ],
+          },
+        ],
+      },
+      ti: {
+        label: TI.label, title: TI.title, desc: TI.desc,
+        sections: [
+          {
+            title: TI.feedsTitle,
+            fields: [
+              { path: "threat_intel.enabled", label: TI.enabled, kind: "toggle" },
+              { path: "threat_intel.feeds", label: TI.feeds, kind: "list", mono: true, required: ti.enabled, help: TI.feedsHelp,
+                check: (v) => (v.split(",").every((x) => /^(https?:\/\/\S+|\/\S*)$/.test(x.trim())) ? "" : TI.feedsCheck) },
+              { path: "threat_intel.refresh_minutes", label: TI.refresh, kind: "number", mono: true, check: isInt(5, 10080) },
+              { path: "threat_intel.lookback_days", label: TI.lookback, kind: "number", mono: true, check: isInt(1, 30) },
+            ],
+          },
+        ],
+      },
       lang: {
         label: G.label, title: G.title, desc: G.desc,
         sections: [
@@ -446,10 +491,11 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   };
   const fieldsOf = (secs: Section[]) => secs.flatMap((x) => x.fields.filter(Boolean) as Field[]);
   const errCount = (t: Tab, sb?: Sub) => fieldsOf(sections[t].sections.filter((x) => !sb || x.sub === sb)).filter((f) => errorOf(f)).length;
-  const totalErr = errCount("llm") + errCount("ise") + errCount("collector") + errCount("lang");
+  const totalErr = errCount("llm") + errCount("ise") + errCount("collector") + errCount("splunk") + errCount("ti") + errCount("lang");
   const dirty = JSON.stringify(cfg) !== JSON.stringify(saved) || Object.keys(files).length > 0;
   const svc = PAGE_SVC[page];
   const testErrors = (p: Page) => (p === "llm" ? errCount("llm") : p === "collector" ? errCount("collector")
+    : p === "splunk" ? errCount("splunk") : p === "ti" ? errCount("ti")
     : p === "ise:pxgrid" ? errCount("ise", "pxgrid") + errCount("ise", "cluster") : errCount("ise", "cluster"));
 
   const update = (f: Field, raw: string | boolean) => {
@@ -457,6 +503,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
     else if (f.kind === "list") set(f.path, String(raw).split(",").map((x) => x.trim()).filter(Boolean));
     else set(f.path, raw);
     if (f.path.startsWith("llm.")) setTests((x) => ({ ...x, llm: undefined }));
+    if (f.path.startsWith("splunk.")) setTests((x) => ({ ...x, splunk: undefined }));
+    if (f.path.startsWith("threat_intel.")) setTests((x) => ({ ...x, threat_intel: undefined }));
     if (f.path.startsWith("ise.pxgrid.") && f.path !== "ise.pxgrid.import_to_ise_trust") setTests((x) => ({ ...x, pxgrid: undefined }));
   };
 
@@ -543,6 +591,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
     if (x === "llm") return st.llm.error ?? s.llmTimeout(st.llm.timeout_s, st.llm.endpoint);
     if (x === "ise") return s.iseDown(st.ise.pan, st.ise.last_error ?? "");
     if (x === "pxgrid") return s.pxgridDown(st.ise.pxgrid.error ?? "");
+    if (x === "splunk") return s.splunkDown(st.splunk.last_error ?? "");
+    if (x === "threat_intel") return s.tiDown;
     return s.collectorNoFlow(st.netflow.stale_after_seconds);
   };
   let note: { text: string; tone: Tone } | null = null;
@@ -568,10 +618,14 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   }
   const toneColor: Record<Tone, string> = { ok: "var(--ok-fg)", error: "var(--bad-fg)", warn: "var(--warn-fg)", info: "var(--info-fg)", muted: "var(--text-3)" };
 
-  const tabs: Tab[] = ["llm", "ise", "collector", "lang"];
-  const tabSvc: Record<Tab, Svc | null> = { llm: "llm", ise: "ise", collector: "collector", lang: null };
+  const tabs: Tab[] = ["llm", "ise", "collector", "splunk", "ti", "lang"];
+  const tabSvc: Record<Tab, Svc | null> = { llm: "llm", ise: "ise", collector: "collector", splunk: "splunk", ti: "threat_intel", lang: null };
+  // Optional integrations: grey, "Disabled", until they are switched on.
+  const off = (tb: Tab) => (tb === "splunk" && !saved.splunk.enabled) || (tb === "ti" && !saved.threat_intel.enabled);
   const where = cloudProvider(saved.llm.provider) ? "cloud" : saved.llm.location === "local" && localProvider(saved.llm.provider) ? "local" : "remote";
-  const testLabel: Record<Svc, string> = { llm: s.testLlm, ise: s.testIse, pxgrid: s.testPx, collector: s.testCollector };
+  const testLabel: Record<Svc, string> = {
+    llm: s.testLlm, ise: s.testIse, pxgrid: s.testPx, collector: s.testCollector, splunk: s.testSplunk, threat_intel: s.testTi,
+  };
   const subs: Sub[] = ["cluster", "pxgrid", "advanced"];
   const visible = sections[tab].sections.filter((x) => tab !== "ise" || x.sub === sub);
 
@@ -584,16 +638,19 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           const sv = tabSvc[tb];
           const testing = sv && (tests[sv]?.st === "testing" || (tb === "ise" && tests.pxgrid?.st === "testing"));
           const online = sv ? svcOnline(sv) !== false && (tb !== "ise" || tests.pxgrid?.st !== "error") : true;
-          const color = e ? "var(--danger)" : !sv ? "#596069" : testing ? "var(--pend)" : online ? "var(--ok)" : "var(--danger)";
+          const color = e ? "var(--danger)" : !sv || off(tb) ? "#596069" : testing ? "var(--pend)" : online ? "var(--ok)" : "var(--danger)";
           const detail = tb === "llm" ? `${s.llm.where[where]} · ${saved.llm.model || s.mdNone}`
-            : tb === "ise" ? sync : st ? s.flowRate(String(st.netflow.flows_per_s)) : "";
-          const state = sv && svcOnline(sv) === null && tb === "llm" ? "…" : online ? s.online : s.offline;
+            : tb === "ise" ? sync
+            : tb === "splunk" ? (st ? s.splunkSent(st.splunk.sent) : "")
+            : tb === "ti" ? (st ? s.tiLoaded(st.threat_intel.indicators) : "")
+            : st ? s.flowRate(String(st.netflow.flows_per_s)) : "";
+          const state = sv && svcOnline(sv) === null && (tb === "llm" || tb === "splunk") ? "…" : online ? s.online : s.offline;
           return (
             <button key={tb} type="button" className="tab" aria-current={tb === tab ? "page" : undefined} onClick={() => setTab(tb)}>
               <span style={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{sections[tb].label}</span>
                 <span className="small muted">
-                  {e ? s.toFix(e) : !sv ? s.globalSetting : testing ? s.testing : `${state} · ${detail}`}
+                  {e ? s.toFix(e) : !sv ? s.globalSetting : off(tb) ? s.disabled : testing ? s.testing : `${state} · ${detail}`}
                 </span>
               </span>
               <span className="sdot" style={{ background: color }} />

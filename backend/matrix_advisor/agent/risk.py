@@ -34,6 +34,9 @@ TEXTS = {
         "rare": "trafic rare : vu {seen} jour(s) sur {observed} jours d’observation{since} ; vérifier qu’il s’agit "
                 "d’un besoin récurrent (traitement mensuel ?) et que tous ses ports ont été vus",
         "unknown": "source sans SGT (Unknown) : vérifier l’affectation des endpoints dans ISE",
+        "threat_dst": "{n} adresse(s) de destination présente(s) dans le flux de renseignement sur les menaces",
+        "threat_src": "{n} adresse(s) source présente(s) dans le flux de renseignement sur les menaces : "
+                      "endpoint(s) possiblement compromis",
         "regular": "profil régulier réparti sur {hosts} hôte(s) source, ports cohérents avec un service applicatif",
         "extend": "La cellule contient déjà {base} ; seuls les ports nouveaux sont ajoutés.",
         "reuse": "Le contrat existant {base} couvre déjà ces ports : réutilisation plutôt qu’une nouvelle SGACL.",
@@ -58,6 +61,9 @@ TEXTS = {
         "rare": "rare traffic: seen on {seen} day(s) out of {observed} days of observation{since}; check that it "
                 "is a recurring need (monthly job?) and that all its ports have been seen",
         "unknown": "source without an SGT (Unknown): check endpoint assignment in ISE",
+        "threat_dst": "{n} destination address(es) listed in the threat-intelligence feed",
+        "threat_src": "{n} source address(es) listed in the threat-intelligence feed: possibly compromised "
+                      "endpoint(s)",
         "regular": "regular profile spread over {hosts} source host(s), ports consistent with an application service",
         "extend": "The cell already holds {base}; only the new ports are added.",
         "reuse": "The existing contract {base} already covers these ports: reused rather than a new SGACL.",
@@ -94,6 +100,15 @@ def assess(features: dict, lang: str = "fr") -> dict:
         order = ["low", "medium", "high"]
         if order.index(level) > order.index(risk):
             risk = level
+
+    # Threat intelligence first: a listed address outweighs every behavioural signal.
+    ti = features.get("threat_intel") or {}
+    if ti.get("destinations"):
+        bump("high")
+        reasons.append(_t(lang, "threat_dst", n=ti["destinations"]))
+    if ti.get("sources"):
+        bump("high")
+        reasons.append(_t(lang, "threat_src", n=ti["sources"]))
 
     src_unknown = features.get("src_unknown", features["src"] == UNKNOWN)
     dst_unknown = features.get("dst_unknown", features["dst"] == UNKNOWN)

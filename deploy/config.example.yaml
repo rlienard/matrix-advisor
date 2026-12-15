@@ -57,6 +57,23 @@ collector:
   stale_after_seconds: 300
   sgt_source: auto              # auto: SGT exported in flow records when present, else IP; ip: IP only
 
+splunk:                         # optional: export to a Splunk HTTP Event Collector
+  enabled: false
+  hec_url: ""                   # e.g. https://splunk.example.local:8088
+  hec_token: ${MA_SPLUNK_HEC_TOKEN}
+  index: ""                     # empty: the token's default index
+  sourcetype: matrix_advisor
+  source: matrix-advisor
+  verify_tls: true
+  ca_cert: ""
+  flush_seconds: 5
+
+threat_intel:                   # optional: flag pairs whose addresses are listed in threat feeds
+  enabled: false
+  feeds: []                     # http(s) URLs or absolute paths, one IP or CIDR per line
+  refresh_minutes: 360
+  lookback_days: 7
+
 server:
   admin_password: ${MA_ADMIN_PASSWORD}
   session_secret: ${MA_SESSION_SECRET}

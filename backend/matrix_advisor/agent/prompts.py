@@ -28,6 +28,10 @@ expected: judge the source behaviour (beaconing, volumes, timing), not the bread
 on very few days may be an infrequent but legitimate job (monthly batch, backups): say so, and warn
 that ports it uses but that were not observed will be denied.
 
+"threat_intel", when present, counts the source and destination addresses of the pair that are
+listed in the organisation's threat-intelligence feeds. Any listed address means high risk: recommend
+"reject" and say that the matching hosts must be investigated before any permit.
+
 Rules: do not invent facts that are not in the input; if heuristic signals flag a risk, do not
 rate the risk lower than they do; keep the justification under 60 words."""
 
@@ -59,6 +63,9 @@ def user_prompt(features: dict, assessment: dict, proposal: dict) -> str:
             "activity": features.get("activity") or {},
         },
         "existing_contract_on_cell": features.get("cell_contracts") or [],
+        **({"threat_intel": {"listed_source_addresses": features["threat_intel"].get("sources", 0),
+                             "listed_destination_addresses": features["threat_intel"].get("destinations", 0)}}
+           if features.get("threat_intel") else {}),
         **({"destination": {"sgt0": True, "egress_firewall": bool(features.get("egress_firewall"))}}
            if features.get("dst_unknown") else {}),
         "proposal": {

@@ -53,6 +53,21 @@ export interface Dashboard {
     total_flows: number;
   };
   trend: { ts: string; uncovered: number }[];
+  splunk: {
+    enabled: boolean;
+    online: boolean | null;
+    sent: number;
+    queued: number;
+    dropped: number;
+    last_sent: string | null;
+    last_error: string | null;
+  };
+  threat_intel: {
+    enabled: boolean;
+    indicators: number;
+    feeds: { feed: string; ok: boolean; entries?: number; skipped?: number; error?: string }[];
+    last_refresh: string | null;
+  };
   learning: Learning;
   observation: Observation;
 }
@@ -146,6 +161,21 @@ export interface Status {
     timeout_s: number;
     error: string | null;
   };
+  splunk: {
+    enabled: boolean;
+    online: boolean | null;
+    sent: number;
+    queued: number;
+    dropped: number;
+    last_sent: string | null;
+    last_error: string | null;
+  };
+  threat_intel: {
+    enabled: boolean;
+    indicators: number;
+    feeds: { feed: string; ok: boolean; entries?: number; skipped?: number; error?: string }[];
+    last_refresh: string | null;
+  };
   learning: Learning;
   observation: Observation;
   write_mode: "monitor" | "enforce";
@@ -214,6 +244,23 @@ export interface Config {
     aggregation_seconds: number;
     stale_after_seconds: number;
     sgt_source: "auto" | "ip";
+  };
+  splunk: {
+    enabled: boolean;
+    hec_url: string;
+    hec_token: string;
+    index: string;
+    sourcetype: string;
+    source: string;
+    verify_tls: boolean;
+    ca_cert: string;
+    flush_seconds: number;
+  };
+  threat_intel: {
+    enabled: boolean;
+    feeds: string[];
+    refresh_minutes: number;
+    lookback_days: number;
   };
   server?: Record<string, unknown>;
 }

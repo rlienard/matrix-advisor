@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 
 from ..config import ConfigStore
 from ..i18n import message_of
+from ..integrations.threat_intel import ThreatIntel
 from ..ise.service import ISEService
 from ..policy import acl
 from ..policy.impact import new_contract_name
@@ -76,11 +77,13 @@ class LLMHolder:
 
 
 class Advisor:
-    def __init__(self, config: ConfigStore, store: Store, ise: ISEService, llm: LLMHolder):
+    def __init__(self, config: ConfigStore, store: Store, ise: ISEService, llm: LLMHolder,
+                 threat_intel: ThreatIntel | None = None):
         self.config = config
         self.store = store
         self.ise = ise
         self.llm = llm
+        self.threat_intel = threat_intel
         self.last_run: datetime | None = None
         self.last_duration_s: float | None = None
         self._wake = asyncio.Event()
@@ -226,6 +229,8 @@ class Advisor:
             "src_unknown": src == m.unknown_name, "dst_unknown": to_unknown,
             "egress_firewall": firewall,
         }
+        if (listed := await self.threat_intel_hits(src, dst)) is not None:
+            features["threat_intel"] = listed
         lang = settings.ui.language
         assessment = risk.assess(features, lang)
         proposal = {
@@ -241,6 +246,15 @@ class Advisor:
             "llm_used": False,
         }
         return proposal
+
+    async def threat_intel_hits(self, src: str, dst: str) -> dict[str, int] | None:
+        """Listed source/destination address counts for the pair, or None when the check is off."""
+        ti = self.threat_intel
+        if ti is None or not ti.enabled or not ti.indicators.count:
+            return None
+        since = utcnow() - timedelta(days=self.config.settings.threat_intel.lookback_days)
+        sources, destinations = await asyncio.to_thread(self.store.pair_addresses, src, dst, since)
+        return ti.match(sources, destinations)
 
     async def enrich_with_llm(self, proposal: dict) -> dict:
         features = proposal["features"]

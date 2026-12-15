@@ -84,6 +84,7 @@ so justifications are the heuristic ones (badge *Heuristic*).
 | Monitor first | New cells are written in `MONITOR` status by default (`ise.write_mode: monitor`). Existing cells keep their status. |
 | Ownership | Created SGACLs carry a configurable prefix (`MA_`) and a description pointing to the proposal. Every decision is in the audit log. |
 | Learning phase | Nothing is proposed during the first `learning_days` (14 by default), so the admin gets a stable list instead of a stream. |
+| Threat intel stays local | Addresses seen on a pair are matched against the configured feeds inside Matrix Advisor. Only the number of listed addresses is stored in the proposal and sent to the model. |
 | Rare-flow guard | Proposals and impact analysis use the whole retained history (30 days), not just the last week. Pairs seen on only one or two days are flagged *Rare flow* and sent to review, and the dashboard warns until a full month of traffic has been observed. |
 
 ## Architecture
@@ -102,6 +103,8 @@ flowchart LR
   ADV --> API[FastAPI]
   API --> UI[React dashboard]
   API -- approve: re-read, write --> ISE
+  TI[(Threat-intel feeds)] -. listed-address counts .-> ADV
+  API -. HEC: audit, proposals, coverage .-> SPL[Splunk]
 ```
 
 More detail in [docs/architecture.md](docs/architecture.md).
@@ -265,6 +268,11 @@ See [deploy/config.example.yaml](deploy/config.example.yaml). Main keys:
 | `ise.static_bindings` | `{}` | Extra `CIDR: SGT` mappings (servers without SXP bindings) |
 | `collector.allowed_exporters` | `[10.0.0.0/8]` | Flow exporters accepted (empty: any) |
 | `collector.retention_days` | `30` | Daily aggregates and Parquet archive retention (per-minute detail: 7 days) |
+| `splunk.enabled` / `splunk.hec_url` | `false` / `""` | Export decisions (audit log), proposals and coverage snapshots to a Splunk HTTP Event Collector |
+| `splunk.hec_token` | `""` | HEC token (secret: `MA_SPLUNK_HEC_TOKEN` or Settings › Splunk) |
+| `splunk.index` / `splunk.sourcetype` | `""` / `matrix_advisor` | Target index (empty: the token's default) and sourcetype |
+| `threat_intel.enabled` / `threat_intel.feeds` | `false` / `[]` | Feeds (http(s) URL or absolute path, one IP/CIDR per line) checked against the addresses of each pair |
+| `threat_intel.lookback_days` | `7` | Addresses of the last N days are checked; a match makes the proposal high risk |
 
 ## API
 
@@ -272,7 +280,7 @@ The UI only uses the REST API (`/api/...`, session cookie). Interactive docs at 
 Main endpoints: `GET /api/dashboard`, `GET /api/proposals`, `POST /api/proposals/{id}/analyse`,
 `PUT /api/proposals/{id}/edit`, `POST /api/proposals/{id}/approve` (`{acl?, mode?, merge?}`),
 `POST /api/proposals/{id}/reject`, `POST /api/ise/sync`, `GET|PUT /api/config`,
-`POST /api/config/test/{llm|ise|pxgrid|collector}`, `POST /api/ise/pxgrid-nodes`, `POST /api/llm/models`,
+`POST /api/config/test/{llm|ise|pxgrid|collector|splunk|threat_intel}`, `POST /api/ise/pxgrid-nodes`, `POST /api/llm/models`,
 `GET /api/ise/certificates`, `POST /api/ise/certificates/upload`, `POST /api/ise/pxgrid/certificate`,
 `GET /api/audit`.
 
