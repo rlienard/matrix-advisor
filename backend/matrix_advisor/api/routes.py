@@ -16,6 +16,8 @@ from ..agent.actions import ActionError
 from ..agent.advisor import RANGES
 from ..agent.llm import LLMClient, LLMError
 from ..i18n import Message, localize
+from ..integrations.splunk import SplunkError
+from ..integrations.threat_intel import ThreatIntel
 from ..ise import certs
 from ..ise.client import ISEClient, ISEError
 from ..ise.pxgrid import SESSION_SERVICE, PxGridError, pxgrid_client
@@ -94,6 +96,8 @@ def status(request: Request, _: str = Depends(auth.require_user)):
         "llm": {**_localized(c.llm.status, lang), "provider": s.llm.provider, "model": s.llm.model,
                 "cloud": s.llm.is_cloud, "location": s.llm.location, "endpoint": c.llm.client.endpoint,
                 "timeout_s": s.llm.timeout_s},
+        "splunk": {**c.splunk.status, "enabled": c.splunk.enabled},
+        "threat_intel": c.threat_intel.status,
         "learning": c.advisor.learning(),
         "observation": c.advisor.observation(),
         "write_mode": s.ise.write_mode,
@@ -151,6 +155,8 @@ def dashboard(request: Request, range: Range = "7d", _: str = Depends(auth.requi
             "total_flows": sum(link["flows"] for link in links),
         },
         "trend": c.store.coverage_trend(since),
+        "splunk": {**c.splunk.status, "enabled": c.splunk.enabled},
+        "threat_intel": c.threat_intel.status,
         "learning": c.advisor.learning(),
         "observation": c.advisor.observation(),
     }
@@ -261,7 +267,7 @@ def _preview(request: Request, body: ConfigBody):
     try:
         return ctx(request).config.preview(body.config)
     except ValidationError as e:
-        raise HTTPException(422, e.errors(include_url=False)) from e
+        raise HTTPException(422, e.errors(include_url=False, include_context=False)) from e
 
 
 @router.post("/ise/pxgrid-nodes")
@@ -364,16 +370,34 @@ def put_config(body: ConfigBody, request: Request, user: str = Depends(auth.requ
     try:
         c.config.save(body.config)
     except ValidationError as e:
-        raise HTTPException(422, e.errors(include_url=False)) from e
+        raise HTTPException(422, e.errors(include_url=False, include_context=False)) from e
     c.store.audit(user, "config", {"sections": sorted(body.config.keys())})
     return c.config.masked()
 
 
 @router.post("/config/test/{section}")
-async def test_config(section: Literal["llm", "ise", "pxgrid", "collector"], body: ConfigBody, request: Request,
-                      _: str = Depends(auth.require_user)):
+async def test_config(section: Literal["llm", "ise", "pxgrid", "collector", "splunk", "threat_intel"],
+                      body: ConfigBody, request: Request, _: str = Depends(auth.require_user)):
     settings = _preview(request, body)
     c = ctx(request)
+    if section == "splunk":
+        sp = settings.splunk
+        try:
+            await c.splunk.test(sp)
+        except SplunkError as e:
+            return {"ok": False, "message": _t(request, "test_splunk_failed", error=str(e))}
+        note = [] if sp.verify_tls else [_t(request, "test_tls_unverified")]
+        return {"ok": True, "message": " ".join([_t(request, "test_splunk_ok", index=sp.index or "default"), *note])}
+
+    if section == "threat_intel":
+        if not settings.threat_intel.feeds:
+            return {"ok": False, "message": _t(request, "test_ti_no_feed")}
+        indicators, report = await ThreatIntel.load(settings.threat_intel)
+        failed = [r for r in report if not r["ok"]]
+        if failed:
+            return {"ok": False, "message": _t(request, "test_ti_failed", feed=failed[0]["feed"],
+                                               error=failed[0]["error"])}
+        return {"ok": True, "message": _t(request, "test_ti_ok", feeds=len(report), indicators=indicators.count)}
     if section == "llm":
         client = LLMClient(settings.llm)
         try:

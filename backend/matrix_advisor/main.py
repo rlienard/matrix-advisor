@@ -24,6 +24,8 @@ from .api.routes import router
 from .config import ConfigStore, default_config_path
 from .ingest.pipeline import IngestPipeline
 from .ingest.resolver import SGTResolver
+from .integrations.splunk import SplunkExporter
+from .integrations.threat_intel import ThreatIntel
 from .ise.service import ISEService
 from .ops import Backups, metrics_text
 from .store import Store
@@ -41,6 +43,8 @@ class Context:
     advisor: Advisor
     actions: Actions
     pipeline: IngestPipeline
+    splunk: SplunkExporter
+    threat_intel: ThreatIntel
 
 
 def build_context(config_path: str | None = None, store_path: str | None = None) -> Context:
@@ -57,12 +61,15 @@ def build_context(config_path: str | None = None, store_path: str | None = None)
     resolver = SGTResolver()
     ise = ISEService(config, resolver)
     llm = LLMHolder(config)
-    advisor = Advisor(config, store, ise, llm)
+    threat_intel = ThreatIntel(config)
+    splunk = SplunkExporter(config)
+    store.listeners.append(splunk.on_store_event)
+    advisor = Advisor(config, store, ise, llm, threat_intel)
     actions = Actions(config, store, ise, advisor)
     # Flows wait for the SGT table (tags exported in flow records) and the endpoint context (pxGrid).
     pipeline = IngestPipeline(config, store, resolver,
                               ready=lambda: ise.context_ready and bool(ise.matrix.sgts))
-    return Context(config, store, resolver, ise, llm, advisor, actions, pipeline)
+    return Context(config, store, resolver, ise, llm, advisor, actions, pipeline, splunk, threat_intel)
 
 
 def _first_run_secrets(config: ConfigStore) -> None:
@@ -90,6 +97,8 @@ def create_app(context: Context | None = None, start_workers: bool = True) -> Fa
                 asyncio.create_task(ctx.ise.run(), name="ise"),
                 asyncio.create_task(ctx.llm.run(), name="llm"),
                 asyncio.create_task(ctx.advisor.run(), name="advisor"),
+                asyncio.create_task(ctx.threat_intel.run(), name="threat-intel"),
+                asyncio.create_task(ctx.splunk.run(), name="splunk"),
             ]
             if backups:
                 tasks.append(asyncio.create_task(backups.run(), name="backups"))
@@ -97,6 +106,8 @@ def create_app(context: Context | None = None, start_workers: bool = True) -> Fa
         for t in tasks:
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        if ctx.splunk.enabled:
+            await ctx.splunk.flush()
         ctx.store.flush_parquet()
         ctx.store.close()
 

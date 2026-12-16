@@ -112,6 +112,25 @@ is never replaced automatically.
 4. Create or update the cell: new cells get `MONITOR` or `ENABLED` per `write_mode`, existing cells
    keep their status. Reconcile, store the result and audit the decision.
 
+## Integrations (`matrix_advisor/integrations`)
+
+**Splunk HEC export** (`splunk.py`). The store notifies listeners after every audit entry, coverage
+snapshot and proposal change (new proposal, or a change of status, risk or kind). The exporter wraps
+each one in a HEC envelope (`type` = `audit`, `proposal` or `coverage`, plus `index`, `sourcetype`,
+`source`, `host`) and queues it in memory; a background worker posts batches of up to 500 events to
+`<hec_url>/services/collector/event` every `flush_seconds`. While Splunk does not answer, events stay
+queued in order (10,000 at most, oldest dropped first) and the status shows the last error. Events go
+to the organisation's own Splunk; nothing in this path reaches the LLM.
+
+**Threat intelligence** (`threat_intel.py`). Feeds (http(s) URLs or absolute files, one address or
+CIDR per line) are loaded into sets indexed by prefix length and reloaded every `refresh_minutes` or
+when the settings change. When the advisor builds a proposal it reads the distinct source and
+destination addresses of the pair over `lookback_days` (`Store.pair_addresses`, from
+`host_pair_daily` and `host_minutes`), matches them, and keeps only the counts in
+`features.threat_intel` (`{"sources": n, "destinations": m}`). Any listed address raises the
+heuristic risk to high with a reason, and the counts are part of the LLM payload; the IP guard on
+every prompt is unchanged.
+
 ## Settings and certificates
 
 - `ise.verify_tls` and `ise.ca_cert` apply to ERS/OpenAPI and pxGrid alike (older per-API keys are

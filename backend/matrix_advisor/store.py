@@ -23,19 +23,22 @@ from __future__ import annotations
 import csv
 import itertools
 import json
+import logging
 import math
 import os
 import statistics
 import tempfile
 import threading
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
 import duckdb
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS batch (
@@ -150,6 +153,9 @@ class Store:
         self.parquet_dir = parquet_dir
         self.conn = duckdb.connect(path)
         self.lock = threading.RLock()
+        # Called with (kind, payload) after an audit entry, a coverage snapshot or a proposal change
+        # (kind "audit", "coverage", "proposal"): used by the Splunk export.
+        self.listeners: list[Callable[[str, dict], None]] = []
         with self.lock:
             self.conn.execute(SCHEMA)
             self._migrate()
@@ -181,11 +187,19 @@ class Store:
         with self.lock:
             self.conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", [k, v])
 
+    def _notify(self, kind: str, payload: dict) -> None:
+        for fn in self.listeners:
+            try:
+                fn(kind, payload)
+            except Exception:  # an exporter must never break a write
+                log.exception("Store listener failed for %s", kind)
+
     def audit(self, actor: str, action: str, detail: dict) -> None:
         with self.lock:
             self.conn.execute(
                 "INSERT INTO audit VALUES (?, ?, ?, ?)", [utcnow(), actor, action, json.dumps(detail, default=str)]
             )
+        self._notify("audit", {"actor": actor, "action": action, "detail": detail})
 
     def audit_log(self, limit: int = 100) -> list[dict]:
         with self.lock:
@@ -503,6 +517,22 @@ class Store:
             "periodic_interval_s": round(statistics.median(intervals_s)) if intervals_s else None,
         }
 
+    def pair_addresses(self, src: str, dst: str, since: datetime) -> tuple[set[str], set[str]]:
+        """Source and destination addresses seen on a pair since ``since``.
+
+        For the threat-intelligence check only: callers keep counts, never the addresses.
+        """
+        with self.lock:
+            rows = self.conn.execute(
+                """
+                SELECT DISTINCT src_ip, dst_ip FROM host_pair_daily WHERE src_sgt = ? AND dst_sgt = ? AND day >= ?
+                UNION
+                SELECT DISTINCT src_ip, dst_ip FROM host_minutes WHERE src_sgt = ? AND dst_sgt = ? AND minute >= ?
+                """,
+                [src, dst, since.date(), src, dst, since],
+            ).fetchall()
+        return {r[0] for r in rows if r[0]}, {r[1] for r in rows if r[1]}
+
     def last_record_ts(self) -> datetime | None:
         v = self.get_meta("last_record_ts")
         return datetime.fromisoformat(v) if v else None
@@ -520,6 +550,7 @@ class Store:
             self.conn.execute(
                 "INSERT INTO coverage_history VALUES (?, ?, ?, ?, ?)", [utcnow(), total, allowed, partial, pending]
             )
+        self._notify("coverage", {"total": total, "allowed": allowed, "partial": partial, "pending": pending})
 
     def coverage_trend(self, since: datetime, buckets: int = 30) -> list[dict]:
         span = max((utcnow() - since).total_seconds() / buckets, 60)
@@ -593,6 +624,7 @@ class Store:
 
     def save_proposal(self, p: dict) -> dict:
         p = dict(p)
+        before = self.proposal(p["id"]) if p.get("id") else None
         p.setdefault("id", uuid.uuid4().hex[:12])
         now = utcnow()
         p.setdefault("created_at", now)
@@ -607,7 +639,10 @@ class Store:
             self.conn.execute(
                 f"INSERT OR REPLACE INTO proposals ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", values
             )
-        return self.proposal(p["id"])
+        saved = self.proposal(p["id"])
+        if before is None or any(before.get(k) != saved.get(k) for k in ("status", "risk", "kind")):
+            self._notify("proposal", saved)
+        return saved
 
     # ------------------------------------------------------------------ operations
     def table_rows(self) -> dict[str, int]:

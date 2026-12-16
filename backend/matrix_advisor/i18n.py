@@ -106,6 +106,14 @@ CATALOG: dict[str, dict[Lang, str]] = {
                        "en": "GoFlow2 running · about {rate} flows/s aggregated · last flow {last} UTC."},
     "test_goflow_waiting": {"fr": "GoFlow2 actif, en attente des premiers flux.",
                             "en": "GoFlow2 running, waiting for the first flows."},
+    "test_splunk_ok": {"fr": "Splunk HEC : événement de test accepté (index {index}).",
+                       "en": "Splunk HEC: test event accepted (index {index})."},
+    "test_splunk_failed": {"fr": "Splunk HEC : {error}", "en": "Splunk HEC: {error}"},
+    "test_ti_no_feed": {"fr": "Renseignement sur les menaces : aucun flux configuré.",
+                        "en": "Threat intelligence: no feed configured."},
+    "test_ti_failed": {"fr": "Flux {feed} illisible : {error}", "en": "Cannot read feed {feed}: {error}"},
+    "test_ti_ok": {"fr": "{feeds} flux chargé(s) · {indicators} indicateur(s) (adresses ou réseaux).",
+                   "en": "{feeds} feed(s) loaded · {indicators} indicator(s) (addresses or networks)."},
 }
 
 

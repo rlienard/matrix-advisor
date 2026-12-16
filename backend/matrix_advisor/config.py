@@ -28,6 +28,7 @@ SECRET_FIELDS: dict[str, str] = {
     "ise.pxgrid.client_key_password": "MA_PXGRID_KEY_PASSWORD",
     "server.admin_password": "MA_ADMIN_PASSWORD",
     "server.session_secret": "MA_SESSION_SECRET",
+    "splunk.hec_token": "MA_SPLUNK_HEC_TOKEN",
 }
 
 _ENV_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
@@ -152,12 +153,55 @@ class UIConfig(BaseModel):
     language: Literal["fr", "en"] = "fr"
 
 
+class SplunkConfig(BaseModel):
+    """Export to a Splunk HTTP Event Collector: decisions (audit log), proposals and coverage.
+
+    Off by default. Events go to the organisation's own Splunk, so they may name addresses
+    (audit details); nothing from here ever reaches the LLM.
+    """
+
+    enabled: bool = False
+    hec_url: str = ""  # e.g. https://splunk.lab.local:8088
+    hec_token: str = ""
+    index: str = ""  # empty: the token's default index
+    sourcetype: str = "matrix_advisor"
+    source: str = "matrix-advisor"
+    verify_tls: bool = True
+    ca_cert: str = ""
+    flush_seconds: int = Field(5, ge=1, le=300)
+
+
+class ThreatIntelConfig(BaseModel):
+    """Threat-intelligence feeds checked against the addresses seen on each SGT pair.
+
+    A feed is an http(s) URL or an absolute file path holding one IP address or CIDR per line
+    (``#`` starts a comment). Only the number of listed addresses reaches a proposal and the LLM,
+    never the addresses themselves.
+    """
+
+    enabled: bool = False
+    feeds: list[str] = []
+    refresh_minutes: int = Field(360, ge=5, le=10080)
+    lookback_days: int = Field(7, ge=1, le=30)
+
+    @field_validator("feeds")
+    @classmethod
+    def _feeds(cls, v: list[str]) -> list[str]:
+        out = [f.strip() for f in v if f.strip()]
+        for f in out:
+            if not f.startswith(("http://", "https://", "/")):
+                raise ValueError("http(s) URL or absolute file path expected")
+        return out
+
+
 class Settings(BaseModel):
     ui: UIConfig = UIConfig()
     llm: LLMConfig = LLMConfig()
     ise: ISEConfig = ISEConfig()
     collector: CollectorConfig = CollectorConfig()
     server: ServerConfig = ServerConfig()
+    splunk: SplunkConfig = SplunkConfig()
+    threat_intel: ThreatIntelConfig = ThreatIntelConfig()
 
 
 # ---------------------------------------------------------------- helpers
