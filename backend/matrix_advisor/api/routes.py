@@ -418,7 +418,7 @@ async def test_config(section: Literal["llm", "ise", "pxgrid", "collector", "spl
             return {"ok": False, "message": _t(request, "test_openapi_failed", error=_err(request, e))}
         finally:
             await client.close()
-        msg = _t(request, "test_openapi_ok", pan=settings.ise.pan, sgts=info["sgt_total"])
+        msg = _t(request, "test_openapi_ok", pan=client.address, sgts=info["sgt_total"])
         return {"ok": True, "message": " ".join([msg, *tls_note])}
 
     if section == "pxgrid":

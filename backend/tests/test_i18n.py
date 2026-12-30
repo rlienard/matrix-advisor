@@ -9,9 +9,9 @@ def test_catalog_is_complete():
 
 
 def test_message_keeps_french_text_and_renders_english():
-    m = Message("cell_read_failed", error=Message("ise_auth_refused"))
-    assert m == "Lecture de la cellule impossible : Authentification refusée par ISE (vérifiez l’utilisateur ERS et son rôle)."
-    assert m.render("en") == "Cannot read the cell: ISE refused the authentication (check the ERS user and its role)."
+    m = Message("cell_read_failed", error=Message("unknown_sgt"))
+    assert m == "Lecture de la cellule impossible : SGT inconnu dans ISE : resynchronisez la matrice."
+    assert m.render("en") == "Cannot read the cell: SGT unknown to ISE: resynchronise the matrix."
     try:
         assert_no_ip('{"host": "10.10.1.7"}')
     except PrivacyViolation as e:

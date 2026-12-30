@@ -209,7 +209,10 @@ def test_ise_error_status_is_localised(client, sim_url):
     cfg = client.get("/api/config").json()
     cfg["ise"]["openapi"]["password"] = "wrong"
     r = client.post("/api/config/test/ise", json={"config": cfg})
-    assert r.json() == {"ok": False, "message": "OpenAPI: ISE refused the authentication (check the ERS user and its role)."}
+    message = r.json()["message"]
+    assert r.json()["ok"] is False
+    assert message.startswith(f"OpenAPI: {sim_url} refused the authentication (check the ERS user")
+    assert "clear that field to reach the PAN" in message  # the demo configuration overrides the PAN address
 
 
 def _mock_llm(c, answer: dict, translation: str = "") -> list:

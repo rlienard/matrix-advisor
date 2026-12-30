@@ -41,10 +41,42 @@ CATALOG: dict[str, dict[Lang, str]] = {
                       "en": "{name} was changed in ISE since the proposal."},
     "ise_write_refused": {"fr": "Écriture refusée par ISE : {error}", "en": "ISE refused the write: {error}"},
     # ISE / pxGrid
-    "ise_auth_refused": {"fr": "Authentification refusée par ISE (vérifiez l’utilisateur ERS et son rôle).",
-                         "en": "ISE refused the authentication (check the ERS user and its role)."},
-    "pxgrid_unauthorized": {"fr": "{op}: non autorisé (compte pxGrid « {client} » inconnu ou refusé).",
-                            "en": "{op}: unauthorised (pxGrid account “{client}” unknown or refused)."},
+    "ise_auth_refused": {
+        "fr": "Authentification refusée par {url} (vérifiez l’utilisateur ERS, son mot de passe et son rôle).{hint}",
+        "en": "{url} refused the authentication (check the ERS user, its password and its role).{hint}",
+    },
+    "ise_override_hint": {
+        "fr": " Cette adresse vient de « URL de base ERS/OpenAPI » (Options avancées), qui remplace le nœud PAN : "
+              "videz ce champ pour joindre le PAN.",
+        "en": " This address comes from “ERS/OpenAPI base URL” (Advanced options), which replaces the PAN node: "
+              "clear that field to reach the PAN.",
+    },
+    "pxgrid_unauthorized": {
+        "fr": "{op}: non autorisé par {url} (compte pxGrid « {client} » inconnu ou refusé).{hint}",
+        "en": "{op}: unauthorised by {url} (pxGrid account “{client}” unknown or refused).{hint}",
+    },
+    "pxgrid_override_hint": {
+        "fr": " Cette adresse vient de « URL de base pxGrid » (Options avancées), qui remplace le nœud pxGrid : "
+              "videz ce champ pour joindre le nœud.",
+        "en": " This address comes from “pxGrid base URL” (Advanced options), which replaces the pxGrid node: "
+              "clear that field to reach the node.",
+    },
+    "ise_cert_untrusted": {
+        "fr": "Certificat de {host} refusé : il n’est pas signé par une autorité de confiance. Importez la CA racine "
+              "qui l’a signé dans « Chaîne de certification d’ISE » (Cluster ISE).",
+        "en": "Certificate of {host} rejected: it is not signed by a trusted authority. Upload the root CA that "
+              "signed it in “ISE certificate chain” (ISE cluster).",
+    },
+    "ise_cert_name_mismatch": {
+        "fr": "Certificat de {host} refusé : il n’est pas émis pour « {name} ». Utilisez un nom ou une adresse IP "
+              "présents dans le certificat (champ SAN).",
+        "en": "Certificate of {host} rejected: it is not issued for “{name}”. Use a name or an IP address listed in "
+              "the certificate (SAN field).",
+    },
+    "ise_cert_expired": {"fr": "Certificat de {host} refusé : le certificat, ou une CA de sa chaîne, a expiré.",
+                         "en": "Certificate of {host} rejected: the certificate, or a CA in its chain, has expired."},
+    "ise_cert_invalid": {"fr": "Certificat de {host} refusé : {reason}.",
+                         "en": "Certificate of {host} rejected: {reason}."},
     "pxgrid_service_missing": {"fr": "service {service} introuvable (pxGrid activé ? compte approuvé ?)",
                                "en": "service {service} not found (pxGrid enabled? account approved?)"},
     "pxgrid_pubsub_missing": {"fr": "service pubsub introuvable", "en": "pubsub service not found"},
