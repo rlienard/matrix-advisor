@@ -1,6 +1,14 @@
-# Lima override: lets the backend reach Ollama running natively on the Mac.
+# Lima override: lets the backend reach Ollama running natively on the Mac, and brings the demo
+# containers back when the VM restarts.
 # In Lima's default user-mode network, 192.168.5.2 is the host.
 services:
   matrix-advisor:
     extra_hosts:
       - "host.lima.internal:192.168.5.2"
+
+  # Without a restart policy, these two stay down after a VM reboot and every ISE call fails.
+  ise-sim:
+    restart: unless-stopped
+
+  flowgen:
+    restart: unless-stopped
