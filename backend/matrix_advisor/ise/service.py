@@ -12,12 +12,12 @@ import logging
 import time
 from datetime import UTC, datetime
 
-from ..config import ConfigStore
+from ..config import ConfigStore, ISEConfig
 from ..i18n import Message, message_of
 from ..ingest.resolver import SGTResolver
 from ..policy.matrix import Matrix
 from .client import ISEClient, ISEError
-from .pxgrid import PxGridError, pxgrid_client, sessions_to_mapping
+from .pxgrid import PxGridClient, PxGridError, pxgrid_client, sessions_to_mapping
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ class ISEService:
         self.resolver = resolver
         self.matrix = Matrix(default=config.settings.ise.matrix_default)
         self.client = ISEClient(config.settings.ise)
-        self.pxgrid = pxgrid_client(config.settings.ise)
+        self.pxgrid = self._pxgrid_client(config.settings.ise)
         self.status = {
             "online": False, "last_sync": None, "last_error": None,
             "pxgrid": {"state": "not configured", "last_update": None, "error": None, "mode": None},
@@ -47,6 +47,14 @@ class ISEService:
         self._restart = asyncio.Event()
         self.write_lock = asyncio.Lock()
         config.on_change(self._on_config)
+
+    def _pxgrid_client(self, ise: ISEConfig) -> PxGridClient | None:
+        def store_password(password: str) -> None:
+            # Not if the settings changed meanwhile: the password only fits the account just created.
+            if self.config.settings.ise.pxgrid.client_name == ise.pxgrid.client_name:
+                self.config.ensure_secret("ise.pxgrid.password", password)
+
+        return pxgrid_client(ise, on_account_created=store_password)
 
     def _on_config(self, old, new) -> None:
         if old.ise != new.ise:
@@ -58,7 +66,7 @@ class ISEService:
             await self.pxgrid.close()
         ise = self.config.settings.ise
         self.client = ISEClient(ise)
-        self.pxgrid = pxgrid_client(ise)
+        self.pxgrid = self._pxgrid_client(ise)
         self.matrix.default = ise.matrix_default
 
     def request_reconcile(self) -> None:

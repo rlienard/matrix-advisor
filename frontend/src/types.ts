@@ -218,7 +218,8 @@ export interface Config {
       client_cert: string;
       client_key: string;
       client_key_password: string;
-      password: string;
+      password: string | null; // null, sent on save, erases the stored password
+      password_from_env?: boolean;
       port: number;
       subscribe: boolean;
       poll_seconds: number;

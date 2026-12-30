@@ -428,6 +428,9 @@ async def test_config(section: Literal["llm", "ise", "pxgrid", "collector", "spl
             return {"ok": False, "message": _t(request, "test_pxgrid_failed", error=str(e))}
         if px is None:
             return {"ok": False, "message": _t(request, "test_pxgrid_not_configured")}
+        if px.needs_account:  # only the ISE service creates the account, once, and keeps its password
+            await px.close()
+            return {"ok": False, "message": _t(request, "test_pxgrid_no_account", client=settings.ise.pxgrid.client_name)}
         try:
             state = await px.ensure_account()
             if state == "ENABLED":

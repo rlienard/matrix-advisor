@@ -29,6 +29,7 @@ interface Field {
   help?: string;
   placeholder?: string;
   disabled?: boolean;
+  clear?: { label: string; pending: string };  // stored secret that can be erased (null is sent on save)
   check?: (v: string) => string;
   maxWidth?: number;
   onOpen?: () => void;
@@ -332,7 +333,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
               nodeField("ise.pxgrid.secondary_node", I.node2, px.secondary_node, px.node, false, I.node2Help),
               { path: "ise.pxgrid.client_name", label: I.clientName, required: true, mono: true, help: I.clientNameHelp },
               { path: "ise.pxgrid.auth", label: I.auth, kind: "select", options: Object.entries(I.auths) },
-              px.auth === "password" && { path: "ise.pxgrid.password", label: I.pxPassword, kind: "password", help: I.pxPasswordHelp },
+              px.auth === "password" && { path: "ise.pxgrid.password", label: I.pxPassword, kind: "password", help: I.pxPasswordHelp,
+                clear: px.password_from_env ? undefined : { label: I.pxPasswordClear, pending: I.pxPasswordCleared } },
               { path: "ise.pxgrid.subscribe", label: I.subscribe, kind: "toggle" },
             ],
           },
@@ -498,7 +500,7 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
     : p === "splunk" ? errCount("splunk") : p === "ti" ? errCount("ti")
     : p === "ise:pxgrid" ? errCount("ise", "pxgrid") + errCount("ise", "cluster") : errCount("ise", "cluster"));
 
-  const update = (f: Field, raw: string | boolean) => {
+  const update = (f: Field, raw: string | boolean | null) => {
     if (f.kind === "number") set(f.path, raw === "" ? "" : Number(raw));
     else if (f.kind === "list") set(f.path, String(raw).split(",").map((x) => x.trim()).filter(Boolean));
     else set(f.path, raw);
@@ -702,7 +704,9 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
                     </div>
                   );
                 }
-                let help = err || f.help || "";
+                const cleared = !!f.clear && getAt(cfg, f.path) === null;
+                const clearable = !!f.clear && !cleared && getAt(saved, f.path) === SECRET_MASK;
+                let help = err || (cleared && f.clear!.pending) || f.help || "";
                 if (f.kind === "file") {
                   const pending = files[f.path];
                   const info = f.upload?.info;
@@ -742,6 +746,11 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
                         onChange={(e) => update(f, e.target.value)} />
                     )}
                     {help && <span id={id + "-help"} className={`help ${err ? "err" : ""}`}>{help}</span>}
+                    {clearable && (
+                      <button type="button" className="btn link" style={{ alignSelf: "flex-start" }} onClick={() => update(f, null)}>
+                        {f.clear!.label}
+                      </button>
+                    )}
                   </div>
                 );
               })}

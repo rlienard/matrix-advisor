@@ -31,6 +31,9 @@ SECRET_FIELDS: dict[str, str] = {
     "splunk.hec_token": "MA_SPLUNK_HEC_TOKEN",
 }
 
+# Secrets that the UI can erase by sending null (an empty value or the mask keeps the stored one).
+CLEARABLE_SECRETS = {"ise.pxgrid.password"}
+
 _ENV_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
 
@@ -296,7 +299,7 @@ class ConfigStore:
         """Settings that ``incoming`` (as sent by the UI) would produce, without saving.
 
         ``incoming`` is deep-merged over the current settings; secret fields that are empty
-        or equal to the mask keep their current value.
+        or equal to the mask keep their current value. ``None`` erases the CLEARABLE_SECRETS.
         """
         with self._lock:
             current = self.settings.model_dump()
@@ -305,7 +308,10 @@ class ConfigStore:
             parent = _get(merged, dotted.rsplit(".", 1)[0])
             if isinstance(parent, dict):
                 parent.pop(dotted.rsplit(".", 1)[1] + "_from_env", None)
-            if _get(merged, dotted) in (None, "", SECRET_MASK):
+            value = _get(merged, dotted)
+            if value is None and dotted in CLEARABLE_SECRETS:
+                _set(merged, dotted, "")
+            elif value in (None, "", SECRET_MASK):
                 _set(merged, dotted, _get(current, dotted) or "")
         merged["server"]["session_secret"] = current["server"]["session_secret"]
         return Settings.model_validate(merged)
@@ -323,6 +329,8 @@ class ConfigStore:
                 value = _get(yaml_data, dotted)
                 if value and not os.environ.get(env):
                     secrets[dotted] = value
+                elif not value:
+                    secrets.pop(dotted, None)
                 _set(yaml_data, dotted, "${" + env + "}")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
@@ -341,7 +349,7 @@ class ConfigStore:
             json.dump(secrets, fh)
 
     def ensure_secret(self, dotted: str, value: str) -> None:
-        """Persist a generated secret (first run) unless one is already configured."""
+        """Persist a generated secret (first run, pxGrid account) unless one is already configured."""
         with self._lock:
             if _get(self.settings.model_dump(), dotted):
                 return
