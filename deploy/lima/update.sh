@@ -11,14 +11,20 @@
 #   update.sh --reset      same as --force, and delete the volumes first (proposals, audit, admin password)
 #   update.sh --install    install and start the systemd timer
 #
+# Settings specific to this VM (e.g. extra_hosts for a lab ISE without DNS) go in an optional Compose
+# file outside the checkout, applied last: ~/.config/matrix-advisor/compose.local.yml
+#
 # Logs: journalctl --user -u matrix-advisor-update -f
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/matrix-advisor
+LOCAL_COMPOSE=${XDG_CONFIG_HOME:-$HOME/.config}/matrix-advisor/compose.local.yml
 UNIT=matrix-advisor-update
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:8080/healthz}
-COMPOSE=(docker compose -f docker-compose.yml -f deploy/lima/docker-compose.lima.yml --profile demo)
+COMPOSE=(docker compose -f docker-compose.yml -f deploy/lima/docker-compose.lima.yml)
+[ ! -f "$LOCAL_COMPOSE" ] || COMPOSE+=(-f "$LOCAL_COMPOSE")
+COMPOSE+=(--profile demo)
 export MA_CONFIG_TEMPLATE=/app/deploy/config.lima.yaml
 
 log() { echo "[$(date -u +%FT%TZ)] $*"; }
