@@ -21,6 +21,7 @@ import httpx
 from ..config import ISEConfig
 from ..i18n import Message
 from ..policy.matrix import Cell, Matrix, Sgacl, Sgt
+from .tls import certificate_error
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,10 @@ class ISEClient:
         )
         self._sem = asyncio.Semaphore(CONCURRENCY)
 
+    @property
+    def address(self) -> str:
+        return str(self.http.base_url).rstrip("/")
+
     async def close(self) -> None:
         await self.http.aclose()
 
@@ -65,9 +70,11 @@ class ISEClient:
             try:
                 r = await self.http.request(method, url, **kw)
             except httpx.HTTPError as e:
-                raise ISEError(f"{method} {url}: {e.__class__.__name__}: {e}") from e
+                raise ISEError(certificate_error(e, self.http.base_url)
+                               or f"{method} {url}: {e.__class__.__name__}: {e}") from e
         if r.status_code == 401:
-            raise ISEError(Message("ise_auth_refused"), 401)
+            hint = Message("ise_override_hint") if self.cfg.openapi.base_url else ""
+            raise ISEError(Message("ise_auth_refused", url=self.address, hint=hint), 401)
         if r.status_code >= 400:
             detail = r.text[:300]
             raise ISEError(f"{method} {url} -> HTTP {r.status_code}: {detail}", r.status_code)

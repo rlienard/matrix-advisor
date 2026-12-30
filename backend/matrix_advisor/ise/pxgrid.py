@@ -21,6 +21,7 @@ import httpx
 
 from ..config import ISEConfig, PxGridConfig
 from ..i18n import Message
+from .tls import certificate_error
 
 log = logging.getLogger(__name__)
 
@@ -88,15 +89,16 @@ class PxGridClient:
                 if i + 1 < len(order):
                     log.warning("pxGrid node %s unreachable (%s), trying %s", base, e.__class__.__name__, order[i + 1])
                     continue
-                raise PxGridError(f"{op}: {e.__class__.__name__}: {e}") from e
+                raise PxGridError(certificate_error(e, base) or f"{op}: {e.__class__.__name__}: {e}") from e
             except httpx.HTTPError as e:
-                raise PxGridError(f"{op}: {e.__class__.__name__}: {e}") from e
+                raise PxGridError(certificate_error(e, base) or f"{op}: {e.__class__.__name__}: {e}") from e
             if base != self.base:
                 self.base = base
                 self._secrets.clear()  # secrets are per provider node
             break
         if r.status_code == 401:
-            raise PxGridError(Message("pxgrid_unauthorized", op=op, client=self.cfg.client_name))
+            hint = Message("pxgrid_override_hint") if self.cfg.base_url else ""
+            raise PxGridError(Message("pxgrid_unauthorized", op=op, url=self.base, client=self.cfg.client_name, hint=hint))
         if r.status_code >= 400:
             raise PxGridError(f"{op}: HTTP {r.status_code} {r.text[:200]}")
         return r.json() if r.content else {}
@@ -131,7 +133,7 @@ class PxGridClient:
         try:
             r = await self.http.post(url, json=body or {}, auth=(self.cfg.client_name, secret))
         except httpx.HTTPError as e:
-            raise PxGridError(f"{op}: {e}") from e
+            raise PxGridError(certificate_error(e, url) or f"{op}: {e}") from e
         if r.status_code >= 400:
             raise PxGridError(f"{op}: HTTP {r.status_code} {r.text[:200]}")
         return r.json() if r.content else {}
