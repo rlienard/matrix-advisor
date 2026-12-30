@@ -346,7 +346,10 @@ const fr = {
       auth: "Authentification",
       auths: { certificate: "Certificat client", password: "Mot de passe pxGrid" },
       pxPassword: "Mot de passe pxGrid",
-      pxPasswordHelp: "Vide : un compte est créé et doit être approuvé dans ISE",
+      pxPasswordHelp: "Sans mot de passe enregistré, un compte est créé et doit être approuvé dans ISE",
+      pxPasswordClear: "Oublier le mot de passe enregistré",
+      pxPasswordCleared:
+        "Effacé à l’enregistrement : un nouveau compte est alors demandé à ISE. Si ce client y existe déjà, supprimez-le d’abord ou changez son nom.",
       subscribe: "Abonnement websocket (sinon interrogation périodique)",
       certTitle: "Certificat client pxGrid",
       certMode: "Certificat",
@@ -811,7 +814,10 @@ const en: Messages = {
       auth: "Authentication",
       auths: { certificate: "Client certificate", password: "pxGrid password" },
       pxPassword: "pxGrid password",
-      pxPasswordHelp: "Empty: an account is created and must be approved in ISE",
+      pxPasswordHelp: "Without a stored password, an account is created and must be approved in ISE",
+      pxPasswordClear: "Forget the stored password",
+      pxPasswordCleared:
+        "Erased on save: a new account is then requested from ISE. If this client already exists there, delete it first or change its name.",
       subscribe: "Websocket subscription (otherwise periodic polling)",
       certTitle: "pxGrid client certificate",
       certMode: "Certificate",

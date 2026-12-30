@@ -121,6 +121,12 @@ CATALOG: dict[str, dict[Lang, str]] = {
                             "en": "pxGrid: account {state}, to approve in ISE (Administration > pxGrid)."},
     "test_pxgrid_failed": {"fr": "pxGrid : {error}", "en": "pxGrid: {error}"},
     "test_pxgrid_not_configured": {"fr": "pxGrid : aucun nœud configuré.", "en": "pxGrid: no node configured."},
+    "test_pxgrid_no_account": {
+        "fr": "pxGrid : pas encore de mot de passe. Une fois la configuration enregistrée, le compte « {client} » est "
+              "créé dans ISE sous une minute. Approuvez-le (Administration > pxGrid), puis relancez le test.",
+        "en": "pxGrid: no password yet. Once the settings are saved, the account “{client}” is created in ISE within a minute. "
+              "Approve it (Administration > pxGrid), then run the test again.",
+    },
     "test_pxgrid_node": {"fr": "nœud {node}", "en": "node {node}"},
     "test_tls_unverified": {"fr": "Attention : certificat TLS non vérifié.",
                             "en": "Warning: TLS certificate not verified."},

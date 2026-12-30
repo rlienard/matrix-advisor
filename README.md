@@ -179,7 +179,9 @@ Settings › Language.
 - **pxGrid**: enable pxGrid on at least one node (a second one can be set as fallback). Use
   certificate authentication (recommended: generate a self-signed client certificate from
   *Settings › Cisco ISE › pxGrid*, or upload one) or password authentication. Approve the
-  `matrix-advisor` client the first time it connects.
+  `matrix-advisor` client the first time it connects. With password authentication and no stored
+  password, the application creates the account and stores the password ISE returns. To start over
+  (another ISE, rejected client), delete the client in ISE and use *Forget the stored password*.
 - Matrix Advisor subscribes to the session and TrustSec configuration topics; if websockets are not
   reachable it falls back to polling.
 

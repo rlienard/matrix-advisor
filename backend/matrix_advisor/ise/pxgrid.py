@@ -47,17 +47,19 @@ def _ssl(cfg: PxGridConfig, verify_tls: bool, ca_cert: str) -> ssl.SSLContext | 
     return ctx
 
 
-def pxgrid_client(ise: ISEConfig) -> PxGridClient | None:
+def pxgrid_client(ise: ISEConfig, on_account_created: Callable[[str], None] | None = None) -> PxGridClient | None:
     """Client for the configured pxGrid node(s), with the ISE-wide TLS settings; None if not configured."""
     px = ise.pxgrid
     if not (px.node or px.base_url):
         return None
-    return PxGridClient(px, verify_tls=ise.verify_tls, ca_cert=ise.ca_cert)
+    return PxGridClient(px, verify_tls=ise.verify_tls, ca_cert=ise.ca_cert, on_account_created=on_account_created)
 
 
 class PxGridClient:
-    def __init__(self, cfg: PxGridConfig, verify_tls: bool = True, ca_cert: str = ""):
+    def __init__(self, cfg: PxGridConfig, verify_tls: bool = True, ca_cert: str = "",
+                 on_account_created: Callable[[str], None] | None = None):
         self.cfg = cfg
+        self._on_account_created = on_account_created
         self.verify_tls = verify_tls
         if cfg.base_url:
             self.bases = [cfg.base_url.rstrip("/")]
@@ -74,6 +76,11 @@ class PxGridClient:
 
     async def close(self) -> None:
         await self.http.aclose()
+
+    @property
+    def needs_account(self) -> bool:
+        """Password authentication without a password: ISE has to create the account first."""
+        return self.cfg.auth == "password" and not self.password
 
     @property
     def _auth(self) -> tuple[str, str]:
@@ -104,11 +111,17 @@ class PxGridClient:
         return r.json() if r.content else {}
 
     async def ensure_account(self) -> str:
-        """Create (password auth) and activate the client account. Returns ENABLED/PENDING/DISABLED."""
-        if self.cfg.auth == "password" and not self.password:
+        """Create (password auth) and activate the client account. Returns ENABLED/PENDING/DISABLED.
+
+        ISE gives the password of a new account only once: it goes to ``on_account_created`` at once,
+        before the activation, which can fail.
+        """
+        if self.needs_account:
             data = await self._control("AccountCreate", {"nodeName": self.cfg.client_name}, auth=False)
             self.password = data.get("password", "")
-            log.warning("pxGrid account %s created; store its password in the configuration", self.cfg.client_name)
+            log.info("pxGrid account %s created", self.cfg.client_name)
+            if self.password and self._on_account_created:
+                self._on_account_created(self.password)
         data = await self._control("AccountActivate", {"description": "Matrix Advisor"})
         self.account_state = data.get("accountState", "UNKNOWN")
         return self.account_state
