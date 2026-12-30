@@ -12,3 +12,4 @@ data/
 secrets.json
 initial-admin-password
 .env
+.DS_Store
