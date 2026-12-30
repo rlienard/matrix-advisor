@@ -152,6 +152,17 @@ outbound requests, so nothing is configured on GitHub. Follow it with
 `limactl shell matrix-advisor -- journalctl --user -u matrix-advisor-update -f`; `update.sh --force`
 deploys immediately and `update.sh --reset` also wipes the demo data.
 
+Settings specific to your VM go in an optional Compose file outside the checkout, so they stay out of
+Git and survive updates. For example, to reach a lab ISE whose name is not in DNS, create
+`~/.config/matrix-advisor/compose.local.yml` in the VM, then run `update.sh --force`:
+
+```yaml
+services:
+  matrix-advisor:
+    extra_hosts:
+      - "ise.example.local:192.0.2.10"
+```
+
 Without a GPU, the demo still works: if the LLM does not answer in time, proposals carry the
 heuristic analysis (badge *Heuristic*). The demo starts in French; switch to English in
 Settings › Language.
