@@ -298,6 +298,7 @@ The user menu (top right) opens *My profile*:
   changed there.
 - **Passkeys**: sign in with Touch ID, Windows Hello, a phone or a security key. They need HTTPS and a DNS
   name, or `localhost`; an IP address does not work. A passkey belongs to the host name it was created on.
+  Once one exists, the login page puts it first and the password under *Other options*.
 
 Forgotten password, without a passkey: remove `server.admin_password` from `secrets.json` (and from
 `config.yaml` if it is written there), then restart. A new one is generated in `initial-admin-password`.

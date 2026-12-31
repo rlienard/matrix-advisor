@@ -130,6 +130,8 @@ MA_CONFIG_TEMPLATE=/app/deploy/config.demo.yaml docker compose --profile demo --
   Dashboard: bulk select/approve/reject of pending proposals, the panel closes after a decision;
   Sankey with thin start/end bars coloured per ribbon, solid semi-transparent ribbons, rejected red,
   partially covered blue.
+- Login: password only until a passkey exists for the host; then the passkey is the primary button and the
+  password sits under « Autres options », unfolded if the passkey fails.
 - UX decisions already validated with the author: SGACL editor locked by default ("Modifier" →
   "Valider la modification" / "Annuler"); approve disabled while editing; the clone/in-place choice appears
   only after "Valider la modification"; once cloned, show the clone name with « Cloné à partir de : … ».
