@@ -16,6 +16,7 @@ DEFAULT: Lang = "fr"
 CATALOG: dict[str, dict[Lang, str]] = {
     # authentication
     "auth_required": {"fr": "Authentification requise.", "en": "Authentication required."},
+    "password_needed": {"fr": "Saisissez votre mot de passe actuel.", "en": "Enter your current password."},
     "password_from_env": {
         "fr": "Le mot de passe est défini par la variable d’environnement MA_ADMIN_PASSWORD : changez-le là.",
         "en": "The password is set by the MA_ADMIN_PASSWORD environment variable: change it there.",

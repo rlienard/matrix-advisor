@@ -184,7 +184,8 @@ def _set_language(c, lang):
 
 def test_api_messages_follow_the_global_language(client):
     p = _props(client)[("Contractors", "Finance_DB")]
-    assert client.get("/api/auth/me").json() == {"user": "admin", "language": "fr", "picture": None, "passkey": False}
+    assert client.get("/api/auth/me").json() == {"user": "admin", "language": "fr", "picture": None, "setup": True,
+                                                   "passkey": False}
     r = client.put(f"/api/proposals/{p['id']}/edit", json={"acl": "permit everything"})
     assert r.json()["detail"] == "La SGACL contient des erreurs."  # French by default, as before
     cfg = client.get("/api/config").json()

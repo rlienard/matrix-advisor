@@ -11,6 +11,7 @@ interface Props {
   onToggleView: () => void;
   onOpenSettings: (tab?: Service) => void;
   onOpenProfile: () => void;
+  onOpenSetup: () => void;
   onLogout: () => void;
 }
 
@@ -25,7 +26,7 @@ export function servicesDown(status: Status | null): Service[] {
   return down;
 }
 
-export default function Header({ status, view, me, onToggleView, onOpenSettings, onOpenProfile, onLogout }: Props) {
+export default function Header({ status, view, me, onToggleView, onOpenSettings, onOpenProfile, onOpenSetup, onLogout }: Props) {
   const { m } = useI18n();
   const h = m.header;
   const names: Record<Service, string> = { collector: "NetFlow", ise: "Cisco ISE", llm: m.settings.llm.label };
@@ -50,7 +51,7 @@ export default function Header({ status, view, me, onToggleView, onOpenSettings,
           </svg>
           {view === "dash" ? h.settings : h.backToDashboard}
         </button>
-        <UserMenu me={me} onOpenProfile={onOpenProfile} onLogout={onLogout} />
+        <UserMenu me={me} onOpenProfile={onOpenProfile} onOpenSetup={onOpenSetup} onLogout={onLogout} />
       </div>
     </header>
   );

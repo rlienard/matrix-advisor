@@ -66,8 +66,15 @@ justification and risk, and the SGACL it proposes.
 The SGACL editor is locked until *Edit*; the syntax is checked as you type and the clone or in-place
 choice appears only after *Confirm edit*. Every approval re-reads the cell from ISE before writing.
 
+On a first run, a **setup guide** opens after sign-in: profile and language, passkey, an animated tour of the
+moving parts, then the AI model, ISE, pxGrid and NetFlow, one step at a time with a test. Every step can be
+skipped, and the guide stays available in the user menu.
+
+![Setup guide: animated tour of the moving parts](docs/screenshots/setup-tour.png)
+
 Settings live in the application (*Settings*): AI model, Cisco ISE (cluster, pxGrid, advanced
-options), NetFlow collector and language, each page with its own test button and status line.
+options) and NetFlow collector, each page with its own test button and status line. The language is in the
+user profile.
 
 ![Settings: Cisco ISE cluster](docs/screenshots/settings-ise.png)
 
@@ -175,7 +182,7 @@ limactl shell --workdir / matrix-advisor -- bash -c 'umask 077; mkdir -p ~/.conf
 
 Without a GPU, the demo still works: if the LLM does not answer in time, proposals carry the
 heuristic analysis (badge *Heuristic*). The demo starts in French; switch to English in
-Settings › Language.
+the first step of the setup guide or in *My profile*.
 
 ## Production deployment
 
@@ -236,7 +243,8 @@ mkdir certs                     # pxGrid client cert/key and ISE CA, mounted rea
 docker compose up -d --build
 ```
 
-Then open the UI and go to **Settings**:
+Then open the UI and sign in: the setup guide opens (profile, passkey, tour, connections). Everything it
+configures, and the rest, is in **Settings**:
 
 - *AI model*: provider, *Local* (same machine: only the port; inside a container the host is found
   automatically, `MA_LLM_LOCAL_HOST` overrides it) or *Remote* (endpoint URL); the model list is
@@ -244,7 +252,7 @@ Then open the UI and go to **Settings**:
 - *Cisco ISE*: *ISE cluster* (PAN, API account, ISE certificate chain and TLS verification; saving
   scans the cluster), *pxGrid* (nodes from the scan, client certificate), *Advanced options* (write
   mode, prefix, reconciliation, default policy, egress firewall, lab base URLs).
-- *NetFlow collector* and *Language*.
+- *NetFlow collector*.
 
 Each page has its own test button and status line; saving tests the service of the page. Settings
 are saved to `/data/config.yaml`; secrets go to `/data/secrets.json` (mode 0600) unless provided as
@@ -303,12 +311,14 @@ The user menu (top right) opens *My profile*:
 
 - **User name, e-mail, picture**: the user name signs decisions and the audit log. The e-mail address is only
   stored, no message is sent.
+- **Language**: French or English, for the whole application.
 - **Password** (12 characters or more): the change signs out the other sessions, stores a scrypt hash in
   `secrets.json` and deletes `initial-admin-password`. A password set with `MA_ADMIN_PASSWORD` can only be
   changed there.
 - **Passkeys**: sign in with Touch ID, Windows Hello, a phone or a security key. They need HTTPS and a DNS
   name, or `localhost`; an IP address does not work. A passkey belongs to the host name it was created on.
-  Once one exists, the login page puts it first and the password under *Other options*.
+  In the setup guide, the first one is created without typing the password again (for 15 minutes after
+  sign-in). Once one exists, the login page puts it first and the password under *Other options*.
 
 Forgotten password, without a passkey: remove `server.admin_password` from `secrets.json` (and from
 `config.yaml` if it is written there), then restart. A new one is generated in `initial-admin-password`.
@@ -321,7 +331,8 @@ Main endpoints: `GET /api/dashboard`, `GET /api/proposals`, `POST /api/proposals
 `POST /api/proposals/{id}/reject`, `POST /api/ise/sync`, `GET|PUT /api/config`,
 `POST /api/config/test/{llm|ise|pxgrid|collector|splunk|threat_intel}`, `POST /api/ise/pxgrid-nodes`, `POST /api/llm/models`,
 `GET /api/ise/certificates`, `POST /api/ise/certificates/upload`, `POST /api/ise/pxgrid/certificate`,
-`GET /api/audit`, `GET|PUT /api/profile` (`/picture`, `/password`, `/passkeys`), `POST /api/auth/passkey`.
+`GET /api/audit`, `GET|PUT /api/profile` (`/picture`, `/password`, `/passkeys`), `POST /api/auth/passkey`,
+`POST /api/setup/done`.
 
 ## Development
 
@@ -355,7 +366,7 @@ cd frontend && npm install && npm run dev
   A job that runs less often than that, or has not run yet, is not protected: the dashboard warns
   until 30 days have been observed, and cloning by default limits the blast radius.
 - **Single matrix**, IPv4 SGACL generation, one administrator account.
-- **Language**: French or English, one global setting (`ui.language`, Settings › Language) for every
+- **Language**: French or English, one global setting (`ui.language`, in *My profile*) for every
   user: web UI, API messages and agent justifications. Changing it rewrites the stored justifications: pending
   proposals are re-analysed, decided ones are only translated (their risk and recommendation do not change).
 - The ISE simulator implements just enough of ERS/pxGrid for demos and tests; it is not a reference.

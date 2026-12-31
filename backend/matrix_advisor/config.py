@@ -152,7 +152,7 @@ class ServerConfig(BaseModel):
 
 class UIConfig(BaseModel):
     # Language of the web UI, API messages and proposal justifications, for every user
-    # (set in Configuration > Language).
+    # (set in the user profile).
     language: Literal["fr", "en"] = "fr"
 
 

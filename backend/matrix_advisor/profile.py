@@ -47,7 +47,7 @@ class ProfileStore:
         self.picture_path = self.path.with_name("profile-picture")
         self._lock = threading.RLock()
         self._data = {"username": DEFAULT_USERNAME, "email": "", "picture": None, "user_handle": "",
-                      "passkeys": [], **self._read()}
+                      "passkeys": [], "setup": None, **self._read()}
 
     def _read(self) -> dict:
         if not self.path.exists():
@@ -93,6 +93,21 @@ class ProfileStore:
             raise ProfileError(Message("profile_email_invalid"))
         with self._lock:
             self._save(username=username, email=email)
+
+    # ------------------------------------------------------------ first-run setup
+    def init_setup(self, first_run: bool) -> None:
+        """Decide once whether the setup wizard opens by itself: not on an installation already in use."""
+        with self._lock:
+            if self._data["setup"] is None:
+                self._save(setup="pending" if first_run else "done")
+
+    @property
+    def setup_pending(self) -> bool:
+        return self._data["setup"] == "pending"
+
+    def finish_setup(self) -> None:
+        with self._lock:
+            self._save(setup="done")
 
     # ------------------------------------------------------------ picture
     @property

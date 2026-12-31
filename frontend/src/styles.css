@@ -205,3 +205,67 @@ legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; colo
   .shell { padding: 16px; }
   .settings nav { border-right: 0; border-bottom: 1px solid var(--divider); }
 }
+
+/* setup wizard */
+.wizard { max-width: 1040px; }
+.wizard .header { border-bottom: 0; padding-bottom: 0; }
+.wizard-card { padding: 20px; gap: 16px; }
+.wizard-card h2 { font-size: 20px; font-weight: 700; }
+.wizard-desc { margin: 6px 0 0; font-size: 14px; max-width: 72ch; }
+.wizard-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+form .wizard-actions { justify-content: flex-end; }
+.steps { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.steps li { flex: 1 1 0; min-width: 0; }
+.steps button { width: 100%; min-height: 44px; padding: 8px 4px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-bottom: 3px solid var(--divider); background: transparent; color: var(--text-3); font-size: 13px; font-weight: 600; cursor: pointer; }
+.steps button:hover { color: var(--text); }
+.steps li.complete button { border-bottom-color: var(--ok); }
+.steps button[aria-current="step"] { border-bottom-color: var(--primary); color: var(--text); }
+.step-mark { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--control-border); font-size: 12px; }
+.steps li.complete .step-mark { border-color: var(--ok); color: var(--ok-fg); }
+.steps button[aria-current="step"] .step-mark { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.segmented.language { align-self: flex-start; }
+.settings.guide .body { flex-basis: 100%; }
+.switch-config summary { min-height: 32px; font-size: 13px; font-weight: 600; color: var(--primary); cursor: pointer; }
+.switch-config .code { max-height: 260px; overflow: auto; margin-bottom: 10px; }
+.connections { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.connections li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 48px; padding: 2px 12px; border-radius: 8px; background: var(--raised); font-size: 13px; }
+
+.diagram { display: block; width: 100%; height: auto; margin: 0 auto; }
+.diagram .edge path { fill: none; stroke: var(--control-border); stroke-width: 1.5; opacity: 0.55; transition: stroke 0.4s, opacity 0.4s; }
+.diagram .edge.on path { stroke: var(--primary); stroke-width: 2; opacity: 1; }
+.diagram .edge circle { fill: var(--primary-hover); }
+.diagram .edge circle.back { fill: var(--pend); }
+.diagram .edge.write.on path, .diagram .edge.enforce.on path { stroke: var(--ok); }
+.diagram .edge.write circle, .diagram .edge.enforce circle { fill: var(--ok); }
+.diagram .part { opacity: 0.5; transition: opacity 0.4s; outline: none; }
+.diagram .part.lit { opacity: 1; }
+.diagram .part rect { fill: var(--card); stroke: var(--border); stroke-width: 1.5; transition: stroke 0.4s, fill 0.4s; }
+.diagram .part.lit rect { fill: var(--info-bg); stroke: var(--primary); }
+.diagram .part.click { cursor: pointer; }
+.diagram .part.click:hover, .diagram .part:focus-visible { opacity: 1; }
+.diagram .part.click:hover rect { stroke: var(--primary-hover); }
+.diagram .part:focus-visible rect { stroke: var(--primary-hover); stroke-width: 3; }
+.diagram .icon { fill: none; stroke: var(--info-fg); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.diagram .name { fill: var(--text); font-size: 14px; font-weight: 600; }
+.diagram .sub { fill: var(--text-2); font-size: 12px; }
+.diagram .state.on { fill: var(--ok); }
+.diagram .state.off { fill: var(--pend); }
+.tour-text { min-height: 178px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; animation: tour-in 0.35s ease-out; }
+.tour-text h3 { font-size: 16px; }
+.tour-text p { margin: 0; max-width: 76ch; color: var(--text-2); font-size: 14px; }
+.tour-example { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tour-example span { font-size: 12px; color: var(--text-3); }
+.tour-example code { padding: 6px 10px; border-radius: 6px; background: var(--code); border: 1px solid var(--border); font-family: var(--mono); font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.tour-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.tour-dots { display: flex; }
+.tour-dots button { width: 24px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.tour-dots button::before { content: ""; display: block; width: 9px; height: 9px; margin: auto; border-radius: 50%; background: var(--control-border); }
+.tour-dots button[aria-current="step"]::before { background: var(--primary); box-shadow: 0 0 0 3px var(--info-bg); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 860px) {
+  .step-name { display: none; }
+  .steps button[aria-current="step"] .step-name { display: inline; }
+  .steps li:has([aria-current="step"]) { flex-grow: 3; }
+}
+@media (max-width: 720px) { .tour-dots { display: none; } .wizard .header { flex-wrap: nowrap; } .wizard .brand .tag { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tour-text { animation: none; } .diagram * { transition: none !important; } }

@@ -37,7 +37,7 @@ function build(lang: Lang, setLang: (lang: Lang) => void): I18n {
 const I18nContext = createContext<I18n>(build("fr", () => {}));
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  // Global setting (Configuration > Language), read from /auth/me by App and updated on save.
+  // Global setting (user profile), read from /auth/me by App and updated on save.
   const [lang, setLangState] = useState<Lang>("fr");
   setApiLanguage(lang);
 

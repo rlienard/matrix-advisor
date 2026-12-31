@@ -69,6 +69,7 @@ def me(request: Request):
     # The language and the availability of passkeys are public: the login page needs them.
     user = auth.current_user(request)
     return {"user": user, "language": auth.lang(request), "picture": ctx(request).profile.picture if user else None,
+            "setup": bool(user) and ctx(request).profile.setup_pending,
             "passkey": request.app.state.passkeys.available(request)}
 
 

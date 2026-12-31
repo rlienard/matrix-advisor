@@ -6,10 +6,11 @@ import Avatar from "./Avatar";
 interface Props {
   me: Me;
   onOpenProfile: () => void;
+  onOpenSetup: () => void;
   onLogout: () => void;
 }
 
-export default function UserMenu({ me, onOpenProfile, onLogout }: Props) {
+export default function UserMenu({ me, onOpenProfile, onOpenSetup, onLogout }: Props) {
   const { m } = useI18n();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -49,6 +50,7 @@ export default function UserMenu({ me, onOpenProfile, onLogout }: Props) {
       {open && (
         <div id="user-menu" className="user-menu-list">
           <button type="button" onClick={pick(onOpenProfile)}>{m.header.profile}</button>
+          <button type="button" onClick={pick(onOpenSetup)}>{m.header.setup}</button>
           <button type="button" onClick={pick(onLogout)}>{m.header.logout}</button>
         </div>
       )}

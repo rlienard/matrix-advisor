@@ -58,7 +58,7 @@ def test_backup_copies_database_and_config_and_prunes(ctx):
     assert stat.S_IMODE(backups.directory.stat().st_mode) == 0o700
     latest = kept[-1]
     files = {f.name: stat.S_IMODE(f.stat().st_mode) for f in latest.iterdir()}
-    assert files == {"ma.duckdb": 0o600, "config.yaml": 0o600, "secrets.json": 0o600}
+    assert files == {"ma.duckdb": 0o600, "config.yaml": 0o600, "secrets.json": 0o600, "profile.json": 0o600}
     copy = duckdb.connect(str(latest / "ma.duckdb"), read_only=True)
     assert copy.execute("SELECT sum(flows) FROM pair_minutes").fetchone()[0] == 5
     copy.close()

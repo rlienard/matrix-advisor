@@ -16,6 +16,8 @@ from .passkeys import PasskeyError
 
 router = APIRouter(prefix="/api")
 
+SETUP_SIGN_IN_S = 15 * 60
+
 
 def _fail(request: Request, status: int, error: Exception | Message) -> HTTPException:
     return HTTPException(status, localize(error, auth.lang(request)))
@@ -59,6 +61,16 @@ def put_profile(body: ProfileBody, request: Request, user: str = Depends(auth.re
     # Under the former name; the address itself stays out of the audit log, which can be exported.
     c.store.audit(user, "profile", {"username": c.profile.username, "email_changed": email != c.profile.email})
     return _view(request)
+
+
+@router.post("/setup/done")
+def setup_done(request: Request, user: str = Depends(auth.require_user)):
+    """The setup wizard was completed or skipped: it no longer opens by itself."""
+    c = request.app.state.ctx
+    if c.profile.setup_pending:
+        c.profile.finish_setup()
+        c.store.audit(user, "setup_done", {})
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- picture
@@ -120,7 +132,13 @@ def change_password(body: PasswordBody, request: Request, response: Response, us
 
 # ---------------------------------------------------------------- passkeys
 class PasskeyOptionsBody(BaseModel):
-    password: str
+    password: str = ""
+
+
+def _just_signed_in_for_setup(request: Request) -> bool:
+    """First passkey, created in the setup wizard right after typing the password: not asked for again."""
+    p = request.app.state.ctx.profile
+    return p.setup_pending and not p.passkeys() and auth.session_age_s(request) <= SETUP_SIGN_IN_S
 
 
 class PasskeyBody(BaseModel):
@@ -131,7 +149,10 @@ class PasskeyBody(BaseModel):
 @router.post("/profile/passkeys/options")
 def passkey_options(body: PasskeyOptionsBody, request: Request, _: str = Depends(auth.require_user)):
     # A passkey is a lasting way in: an open session alone must not be enough to add one.
-    _confirm_password(request, body.password)
+    if body.password or not _just_signed_in_for_setup(request):
+        if not body.password:
+            raise _fail(request, 403, Message("password_needed"))
+        _confirm_password(request, body.password)
     try:
         return request.app.state.passkeys.registration_options(request)
     except PasskeyError as e:

@@ -5,10 +5,10 @@ import { MESSAGES, type Messages } from "../messages";
 import type { CertInfo, Config, IseNode, LlmModel, Status, TrustImport } from "../types";
 import type { Service } from "./Header";
 
-type Tab = "llm" | "ise" | "collector" | "splunk" | "ti" | "lang";
+type Tab = "llm" | "ise" | "collector" | "splunk" | "ti";
 type Sub = "cluster" | "pxgrid" | "advanced";
 // Each settings page (a menu, or an ISE sub-tab) has its own status bar and test button.
-type Page = "llm" | "ise:cluster" | "ise:pxgrid" | "ise:advanced" | "collector" | "splunk" | "ti" | "lang";
+type Page = "llm" | "ise:cluster" | "ise:pxgrid" | "ise:advanced" | "collector" | "splunk" | "ti";
 type Svc = "llm" | "ise" | "pxgrid" | "collector" | "splunk" | "threat_intel";
 type Kind = "text" | "password" | "number" | "select" | "toggle" | "list" | "file";
 type UploadKind = "ca" | "client_cert" | "client_key";
@@ -18,6 +18,17 @@ const PAGE_SVC: Partial<Record<Page, Svc>> = {
   llm: "llm", "ise:cluster": "ise", "ise:pxgrid": "pxgrid", collector: "collector", splunk: "splunk", ti: "threat_intel",
 };
 const SECRET_MASK = "********";
+
+// Setup wizard: one page at a time, reduced to the fields needed to get started.
+export type GuidePage = "llm" | "ise:cluster" | "ise:pxgrid" | "collector";
+const GUIDE_FIELDS: Record<GuidePage, string[]> = {
+  llm: ["llm.provider", "llm.location", "llm.port", "llm.endpoint", "llm.model", "llm.api_key", "llm.api_version", "llm.learning_days"],
+  "ise:cluster": ["ise.pan", "ise.openapi.username", "ise.openapi.password", "ise.ca_cert", "ise.verify_tls", "ise.openapi.base_url"],
+  "ise:pxgrid": ["ise.pxgrid.node", "ise.pxgrid.client_name", "ise.pxgrid.auth", "ise.pxgrid.password", "ise.pxgrid.cert_mode",
+    "ise.pxgrid.cert_cn", "ise.pxgrid.cert_days", "ise.pxgrid.client_cert", "ise.pxgrid.client_key",
+    "ise.pxgrid.client_key_password", "ise.pxgrid.import_to_ise_trust", "ise.pxgrid.base_url"],
+  collector: ["collector.allowed_exporters"],
+};
 
 interface Field {
   path: string;
@@ -87,20 +98,32 @@ async function toBase64(file: File): Promise<string> {
   return btoa(bin);
 }
 
+/** Whether a service works according to the last known status (not merely "no error yet"). */
+export function serviceOnline(status: Status | null, svc: Svc): boolean {
+  if (!status) return false;
+  if (svc === "llm") return status.llm.online === true;
+  if (svc === "ise") return status.ise.online;
+  if (svc === "pxgrid") return status.ise.pxgrid.state === "ENABLED" && !status.ise.pxgrid.error;
+  if (svc === "collector") return status.netflow.online;
+  return svc === "splunk" ? status.splunk.online === true : status.threat_intel.enabled;
+}
+
 interface Props {
   status: Status | null;
   initialTab?: Service;
   onChanged: () => void;
+  guide?: { page: GuidePage; onBack: () => void; onNext: () => void; extra?: ReactNode; onTested: (page: GuidePage, ok: boolean) => void };
 }
 
-export default function Settings({ status, initialTab, onChanged }: Props) {
+export default function Settings({ status, initialTab, onChanged, guide }: Props) {
   const { m, lang, setLang, ago } = useI18n();
   const day = (iso: string) => new Date(iso + (iso.endsWith("Z") ? "" : "Z")).toLocaleDateString(m.locale);
   const s = m.settings;
   const [saved, setSaved] = useState<Config | null>(null);
   const [cfg, setCfg] = useState<Config | null>(null);
-  const [tab, setTab] = useState<Tab>(initialTab ?? "llm");
-  const [sub, setSub] = useState<Sub>("cluster");
+  const [tabState, setTab] = useState<Tab>(initialTab ?? "llm");
+  const [subState, setSub] = useState<Sub>("cluster");
+  const [tab, sub] = guide ? (guide.page.split(":") as [Tab, Sub]) : [tabState, subState];
   const [tests, setTests] = useState<Partial<Record<Svc, { st: "testing" | "ok" | "error"; msg: string }>>>({});
   const [events, setEvents] = useState<Partial<Record<Page, PageEvent>>>({});
   const [nodes, setNodes] = useState<{ st: "idle" | "loading" | "ok" | "error"; pan: string; list: IseNode[]; total: number; msg?: string }>(
@@ -229,7 +252,7 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   const sections = useMemo(() => {
     if (!cfg) return null;
     const { isInt, host, absPath, url } = checks(s);
-    const L = s.llm, I = s.ise, C = s.collector, G = s.lang, SP = s.splunk, TI = s.ti;
+    const L = s.llm, I = s.ise, C = s.collector, SP = s.splunk, TI = s.ti;
     const sp = cfg.splunk, ti = cfg.threat_intel;
     const local = localProvider(cfg.llm.provider);
     const px = cfg.ise.pxgrid;
@@ -459,18 +482,6 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           },
         ],
       },
-      lang: {
-        label: G.label, title: G.title, desc: G.desc,
-        sections: [
-          {
-            title: G.interface,
-            fields: [
-              { path: "ui.language", label: G.uiLanguage, help: G.uiLanguageHelp, kind: "select", maxWidth: 200,
-                options: [["fr", MESSAGES.fr.langName], ["en", MESSAGES.en.langName]] },
-            ],
-          },
-        ],
-      },
     };
     return out;
   }, [cfg, saved, s, m.locale, nodes, models, modelKey, llmUrl, certs, gen, discoverModels]);
@@ -493,10 +504,21 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   };
   const fieldsOf = (secs: Section[]) => secs.flatMap((x) => x.fields.filter(Boolean) as Field[]);
   const errCount = (t: Tab, sb?: Sub) => fieldsOf(sections[t].sections.filter((x) => !sb || x.sub === sb)).filter((f) => errorOf(f)).length;
-  const totalErr = errCount("llm") + errCount("ise") + errCount("collector") + errCount("splunk") + errCount("ti") + errCount("lang");
-  const dirty = JSON.stringify(cfg) !== JSON.stringify(saved) || Object.keys(files).length > 0;
+  const allErr = errCount("llm") + errCount("ise") + errCount("collector") + errCount("splunk") + errCount("ti");
+  const inGuide = (f: Field) => !!guide && GUIDE_FIELDS[guide.page].includes(f.path)
+    && (!f.path.endsWith(".base_url") || !!getAt(saved, f.path)); // simulator address: only when one is set
+  const visible: Section[] = !guide ? sections[tab].sections.filter((x) => tab !== "ise" || x.sub === sub)
+    : sections[tab].sections
+      .map((x) => ({ ...x, fields: x.fields.filter((f) => f && inGuide(f)),
+        note: x.sub === "advanced" ? { tone: "warn" as const, text: m.setup.simulatorNote } : x.note }))
+      .filter((x) => x.fields.length > 0);
+  const totalErr = guide ? fieldsOf(visible).filter((f) => errorOf(f)).length : allErr;
+  // In the guide, only what the page shows counts: the pxGrid node suggested by the cluster scan is for its own page.
+  const changed = guide ? fieldsOf(visible).some((f) => JSON.stringify(getAt(cfg, f.path)) !== JSON.stringify(getAt(saved, f.path)))
+    : JSON.stringify(cfg) !== JSON.stringify(saved);
+  const dirty = changed || Object.keys(files).length > 0;
   const svc = PAGE_SVC[page];
-  const testErrors = (p: Page) => (p === "llm" ? errCount("llm") : p === "collector" ? errCount("collector")
+  const testErrors = (p: Page) => (guide ? totalErr : p === "llm" ? errCount("llm") : p === "collector" ? errCount("collector")
     : p === "splunk" ? errCount("splunk") : p === "ti" ? errCount("ti")
     : p === "ise:pxgrid" ? errCount("ise", "pxgrid") + errCount("ise", "cluster") : errCount("ise", "cluster"));
 
@@ -512,7 +534,9 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
 
   async function testService(target: Svc, conf: Config): Promise<{ ok: boolean; message: string }> {
     try {
-      return await post<{ ok: boolean; message: string }>(`/config/test/${target}`, { config: conf });
+      const r = await post<{ ok: boolean; message: string }>(`/config/test/${target}`, { config: conf });
+      guide?.onTested(guide.page, r.ok);
+      return r;
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
@@ -554,7 +578,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
         const up = await post<{ path: string }>("/ise/certificates/upload", { kind: f.kind, filename: f.name, data: await toBase64(f.file), password: pw });
         body = setAt(body, path, up.path);
       }
-      r = await put<Config>("/config", { config: body });
+      // The language belongs to the user profile: a settings page left open must not bring the former one back.
+      r = await put<Config>("/config", { config: { ...body, ui: undefined } });
     } catch (e) {
       const detail = e instanceof ApiError && Array.isArray(e.body.detail)
         ? (e.body.detail as { loc: string[]; msg: string }[]).map((d) => `${d.loc.join(".")} : ${d.msg}`).join(" · ")
@@ -611,6 +636,10 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   } else if (ev?.kind === "sync") {
     note = ev.st === "syncing" ? { text: m.header.syncing, tone: "info" } : ev.st === "error" ? { text: ev.msg ?? "", tone: "error" } : { text: sync, tone: "ok" };
   }
+  // The collector test passes before any flow has arrived: there, only received flows count.
+  const connected = svc === "collector" ? serviceOnline(status, svc)
+    : !!svc && (tests[svc]?.st === "ok" || (tests[svc]?.st !== "error" && serviceOnline(status, svc)));
+  if (!note && guide && !dirty) note = connected ? { text: s.online, tone: "ok" } : { text: m.setup.notConnected, tone: "muted" };
   if (!note) {
     if (totalErr) note = { text: s.fixToSave, tone: "error" };
     else if (dirty) note = { text: s.unsaved, tone: "warn" };
@@ -620,8 +649,8 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
   }
   const toneColor: Record<Tone, string> = { ok: "var(--ok-fg)", error: "var(--bad-fg)", warn: "var(--warn-fg)", info: "var(--info-fg)", muted: "var(--text-3)" };
 
-  const tabs: Tab[] = ["llm", "ise", "collector", "splunk", "ti", "lang"];
-  const tabSvc: Record<Tab, Svc | null> = { llm: "llm", ise: "ise", collector: "collector", splunk: "splunk", ti: "threat_intel", lang: null };
+  const tabs: Tab[] = ["llm", "ise", "collector", "splunk", "ti"];
+  const tabSvc: Record<Tab, Svc> = { llm: "llm", ise: "ise", collector: "collector", splunk: "splunk", ti: "threat_intel" };
   // Optional integrations: grey, "Disabled", until they are switched on.
   const off = (tb: Tab) => (tb === "splunk" && !saved.splunk.enabled) || (tb === "ti" && !saved.threat_intel.enabled);
   const where = cloudProvider(saved.llm.provider) ? "cloud" : saved.llm.location === "local" && localProvider(saved.llm.provider) ? "local" : "remote";
@@ -629,30 +658,30 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
     llm: s.testLlm, ise: s.testIse, pxgrid: s.testPx, collector: s.testCollector, splunk: s.testSplunk, threat_intel: s.testTi,
   };
   const subs: Sub[] = ["cluster", "pxgrid", "advanced"];
-  const visible = sections[tab].sections.filter((x) => tab !== "ise" || x.sub === sub);
+  const busy = t?.st === "testing" || (ev?.kind === "save" && (ev.st === "saving" || ev.st === "testing"));
 
   return (
-    <section className="card settings" aria-label={s.aria}>
-      <nav aria-label={s.navAria}>
+    <section className={`card settings ${guide ? "guide" : ""}`} aria-label={s.aria}>
+      {!guide && <nav aria-label={s.navAria}>
         <h2 style={{ marginBottom: 8 }}>{s.title}</h2>
         {tabs.map((tb) => {
           const e = errCount(tb);
           const sv = tabSvc[tb];
-          const testing = sv && (tests[sv]?.st === "testing" || (tb === "ise" && tests.pxgrid?.st === "testing"));
-          const online = sv ? svcOnline(sv) !== false && (tb !== "ise" || tests.pxgrid?.st !== "error") : true;
-          const color = e ? "var(--danger)" : !sv || off(tb) ? "#596069" : testing ? "var(--pend)" : online ? "var(--ok)" : "var(--danger)";
+          const testing = tests[sv]?.st === "testing" || (tb === "ise" && tests.pxgrid?.st === "testing");
+          const online = svcOnline(sv) !== false && (tb !== "ise" || tests.pxgrid?.st !== "error");
+          const color = e ? "var(--danger)" : off(tb) ? "#596069" : testing ? "var(--pend)" : online ? "var(--ok)" : "var(--danger)";
           const detail = tb === "llm" ? `${s.llm.where[where]} · ${saved.llm.model || s.mdNone}`
             : tb === "ise" ? sync
             : tb === "splunk" ? (st ? s.splunkSent(st.splunk.sent) : "")
             : tb === "ti" ? (st ? s.tiLoaded(st.threat_intel.indicators) : "")
             : st ? s.flowRate(String(st.netflow.flows_per_s)) : "";
-          const state = sv && svcOnline(sv) === null && (tb === "llm" || tb === "splunk") ? "…" : online ? s.online : s.offline;
+          const state = svcOnline(sv) === null && (tb === "llm" || tb === "splunk") ? "…" : online ? s.online : s.offline;
           return (
             <button key={tb} type="button" className="tab" aria-current={tb === tab ? "page" : undefined} onClick={() => setTab(tb)}>
               <span style={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{sections[tb].label}</span>
                 <span className="small muted">
-                  {e ? s.toFix(e) : !sv ? s.globalSetting : off(tb) ? s.disabled : testing ? s.testing : `${state} · ${detail}`}
+                  {e ? s.toFix(e) : off(tb) ? s.disabled : testing ? s.testing : `${state} · ${detail}`}
                 </span>
               </span>
               <span className="sdot" style={{ background: color }} />
@@ -660,7 +689,7 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           );
         })}
         <p className="small muted" style={{ margin: "12px 0 0" }}>{s.secretsNote}</p>
-      </nav>
+      </nav>}
 
       <div className="body">
         <div>
@@ -668,7 +697,7 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>{sections[tab].desc}</p>
         </div>
 
-        {tab === "ise" && (
+        {tab === "ise" && !guide && (
           <div role="tablist" aria-label={s.ise.subsAria} className="subtabs">
             {subs.map((x) => {
               const n = errCount("ise", x);
@@ -758,7 +787,24 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
           </fieldset>
         ))}
 
-        <div className="page-bar">
+        {guide?.extra}
+
+        {guide ? (
+          <div className="page-bar wizard-actions">
+            <button type="button" className="btn link" onClick={guide.onBack}>{m.setup.back}</button>
+            <span style={{ flexGrow: 1 }} />
+            <span role="status" aria-live="polite" className="small" style={{ color: toneColor[note.tone], maxWidth: 420 }}>{note.text}</span>
+            <button type="button" className={`btn ${connected && !dirty ? "outline" : "primary"}`} disabled={busy || (dirty && totalErr > 0)}
+              onClick={dirty ? save : runTest}>{busy ? s.testing : dirty ? m.setup.saveTest : testLabel[svc!]}</button>
+            <button type="button" className={`btn ${connected && !dirty ? "primary" : ""}`} disabled={busy}
+              onClick={() => {
+                if (dirty) setCfg(saved);
+                setFiles({});
+                setEvents({});
+                guide.onNext();
+              }}>{dirty ? m.setup.skipUnsaved : connected ? m.setup.next : m.setup.skipStep}</button>
+          </div>
+        ) : <div className="page-bar">
           {svc && (
             <button type="button" id={`test-${svc}`} className="btn outline" onClick={runTest} disabled={t?.st === "testing"}>
               {t?.st === "testing" ? s.testing : testLabel[svc]}
@@ -781,7 +827,7 @@ export default function Settings({ status, initialTab, onChanged }: Props) {
             </button>
           )}
           <button type="button" className="btn ok" disabled={!dirty || totalErr > 0} onClick={save}>{s.save}</button>
-        </div>
+        </div>}
       </div>
     </section>
   );
