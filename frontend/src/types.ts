@@ -140,7 +140,10 @@ export interface Analysis {
 }
 
 export interface Status {
-  netflow: { online: boolean; last_record: string | null; flows_per_s: number; stale_after_seconds: number };
+  netflow: {
+    online: boolean; last_record: string | null; flows_per_s: number; stale_after_seconds: number;
+    stats: { dropped_exporter: number };
+  };
   ise: {
     pan: string;
     reconcile_minutes: number;
@@ -305,6 +308,7 @@ export interface IseNode {
 export interface Me {
   user: string;
   picture: string | null;
+  setup: boolean; // first run: the setup wizard is still to do
 }
 
 export interface UserProfile {

@@ -61,7 +61,10 @@ def build_context(config_path: str | None = None, store_path: str | None = None)
     config = ConfigStore(path)
     _first_run_secrets(config)
     col = config.settings.collector
-    store = Store(store_path or col.duckdb_path, parquet_dir=col.parquet_dir)
+    db = store_path or col.duckdb_path
+    profile = ProfileStore(path.parent)
+    profile.init_setup(first_run=not Path(db).exists())
+    store = Store(db, parquet_dir=col.parquet_dir)
     resolver = SGTResolver()
     ise = ISEService(config, resolver)
     llm = LLMHolder(config)
@@ -74,7 +77,7 @@ def build_context(config_path: str | None = None, store_path: str | None = None)
     pipeline = IngestPipeline(config, store, resolver,
                               ready=lambda: ise.context_ready and bool(ise.matrix.sgts))
     return Context(config, store, resolver, ise, llm, advisor, actions, pipeline, splunk, threat_intel,
-                   ProfileStore(path.parent))
+                   profile)
 
 
 def _first_run_secrets(config: ConfigStore) -> None:

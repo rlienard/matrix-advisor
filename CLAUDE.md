@@ -35,6 +35,8 @@ backend/matrix_advisor/
 backend/tests/         pytest; test_workflow.py runs the full flow against the ISE simulator, test_pxgrid_ws.py the
                        STOMP subscription; fixtures/acl_parity.json is shared with frontend/tests
 frontend/src/          React + TS: components/{Dashboard,Sankey,Trend,PairPanel,Settings,Header,UserMenu,Profile,Login}.tsx,
+                       Account.tsx (forms shared by Profile and Setup), Setup.tsx (first-run wizard), Tour.tsx,
+                       SystemDiagram.tsx (animated SVG),
                        webauthn.ts (passkeys),
                        acl.ts mirrors policy/acl.py for live feedback, messages.ts + i18n.tsx (FR/EN, useI18n)
 simulators/ise_sim/    fake ISE (ERS, deployment nodes, pxGrid REST + STOMP pubsub, /sim/conflict|session|reset|state)
@@ -108,7 +110,7 @@ MA_CONFIG_TEMPLATE=/app/deploy/config.demo.yaml docker compose --profile demo --
   **French and English**. French is the default and the reference wording (e.g. « Hors ligne » without hyphen,
   « En ligne », « Cisco ISE : En ligne (synchro …) »). UI text lives in `frontend/src/messages.ts` (`en` is
   type-checked against `fr`); API messages in `backend/matrix_advisor/i18n.py` (`Message(key, …)`). The language
-  is one global setting, `ui.language` (Configuration > Language tab), returned by `/api/auth/me` for the UI and
+  is one global setting, `ui.language` (« Mon profil », not in the settings), returned by `/api/auth/me` for the UI and
   used to render API messages and to write proposal justifications (LLM and heuristics); there is no
   per-browser switch and no separate justification language (a legacy `llm.language` is migrated on load).
   Each proposal records its `features.language`. `Advisor.refresh_open` (end of every advisor run, woken on a
@@ -130,6 +132,10 @@ MA_CONFIG_TEMPLATE=/app/deploy/config.demo.yaml docker compose --profile demo --
   Dashboard: bulk select/approve/reject of pending proposals, the panel closes after a decision;
   Sankey with thin start/end bars coloured per ribbon, solid semi-transparent ribbons, rejected red,
   partially covered blue.
+- Setup wizard: opens by itself only on a first run (no database yet: `profile.json` `setup: pending`), until
+  completed or skipped; always available from the user menu. Its connection steps are the settings pages in
+  guided mode (`Settings` prop `guide`, fields listed in `GUIDE_FIELDS`), not a second implementation.
+  The simulator base URLs show there only when set. Animations stop for `prefers-reduced-motion`.
 - Login: password only until a passkey exists for the host; then the passkey is the primary button and the
   password sits under « Autres options », unfolded if the passkey fails.
 - UX decisions already validated with the author: SGACL editor locked by default ("Modifier" →

@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 from matrix_advisor.api import passkeys as passkeys_mod
+from matrix_advisor.api import profile as profile_api
 from matrix_advisor.main import build_context, create_app
 from matrix_advisor.ops import Backups
 from matrix_advisor.profile import ProfileStore
@@ -286,3 +287,62 @@ def test_passkey_is_offered_on_its_own_host_only(app):
     _register(_client(app, "http://localhost:8080"), Authenticator("localhost", "http://localhost:8080"))
     assert _client(app, "http://localhost:8080", None).get("/api/auth/me").json()["passkey"] is True
     assert _client(app, "https://ma.test", None).get("/api/auth/me").json()["passkey"] is False
+
+
+# ---------------------------------------------------------------- first-run setup
+def _restart(tmp_path, db):
+    return create_app(build_context(str(tmp_path / "config.yaml"), db), start_workers=False)
+
+
+def test_setup_opens_on_a_first_run_until_it_is_done(app, tmp_path):
+    db = str(tmp_path / "ma.duckdb")
+    (tmp_path / "profile.json").unlink()
+    first = _restart(tmp_path, db)
+    assert _client(first, password=None).get("/api/auth/me").json()["setup"] is False  # nothing before sign-in
+    assert _client(first).get("/api/auth/me").json()["setup"] is True
+    first.state.ctx.store.close()
+
+    again = _restart(tmp_path, db)  # restarted halfway: still to do, although the database now exists
+    c = _client(again)
+    assert c.get("/api/auth/me").json()["setup"] is True
+    assert c.post("/api/setup/done").status_code == c.post("/api/setup/done").status_code == 200
+    assert c.get("/api/auth/me").json()["setup"] is False
+    assert len(_audit(c, "setup_done")) == 1
+    assert ProfileStore(tmp_path).setup_pending is False
+
+
+def test_setup_does_not_open_on_an_installation_already_in_use(app, tmp_path):
+    db = tmp_path / "ma.duckdb"
+    before = _restart(tmp_path, str(db))
+    before.state.ctx.store.close()
+    (tmp_path / "profile.json").write_text(json.dumps({"username": "someone"}))  # written by an earlier version
+    c = _client(_restart(tmp_path, str(db)))
+    assert c.get("/api/auth/me").json()["setup"] is False and c.get("/api/profile").json()["username"] == "someone"
+
+
+def test_first_passkey_of_the_setup_does_not_ask_for_the_password_again(app, monkeypatch):
+    c = _client(app)
+    assert _options(c, "wrong").status_code == 403
+    monkeypatch.setattr(profile_api, "SETUP_SIGN_IN_S", -1)  # signed in too long ago
+    r = _options(c, "")
+    assert r.status_code == 403 and r.json()["detail"] == "Enter your current password."
+    monkeypatch.undo()
+    options = _options(c, "")
+    assert options.status_code == 200
+    r = c.post("/api/profile/passkeys", json={"name": "Mac", "credential": Authenticator().create(options.json())})
+    assert r.status_code == 200
+    assert _options(c, "").status_code == 403  # only the first one
+
+
+def test_passkey_needs_the_password_once_the_setup_is_done(app):
+    c = _client(app)
+    c.post("/api/setup/done")
+    assert _options(c, "").status_code == 403 and _options(c).status_code == 200
+
+
+def test_language_alone_can_be_changed(app):
+    c = _client(app)
+    before = c.get("/api/config").json()
+    after = c.put("/api/config", json={"config": {"ui": {"language": "fr"}}}).json()
+    assert after == {**before, "ui": {"language": "fr"}}
+    assert c.get("/api/auth/me").json()["language"] == "fr"

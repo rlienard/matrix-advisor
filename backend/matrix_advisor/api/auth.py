@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import os
 import secrets
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -89,6 +90,15 @@ def current_user(request: Request) -> str | None:
     if not hmac.compare_digest(str(data.get("p", "")), _password_tag(request)):
         return None
     return request.app.state.ctx.profile.username
+
+
+def session_age_s(request: Request) -> float:
+    """Seconds since the sign-in behind the current session (to be used after ``require_user``)."""
+    try:
+        _, signed_at = _serializer(request).loads(request.cookies.get(COOKIE, ""), return_timestamp=True)
+    except BadSignature:
+        return float("inf")
+    return (datetime.now(UTC) - signed_at).total_seconds()
 
 
 def lang(request: Request) -> str:
