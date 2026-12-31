@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ApiError, post } from "../api";
 import { useI18n } from "../i18n";
+import { getPasskey, passkeyBlocker } from "../webauthn";
 
-export default function Login({ onLogin }: { onLogin: () => void }) {
+export default function Login({ passkey, onLogin }: { passkey: boolean; onLogin: () => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,6 +23,20 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
     }
   }
 
+  async function usePasskey() {
+    setBusy(true);
+    setError("");
+    try {
+      const options = await post<Record<string, unknown>>("/auth/passkey/options");
+      await post("/auth/passkey", { credential: await getPasskey(options) });
+      onLogin();
+    } catch (err) {
+      setError((err as Error).name === "NotAllowedError" ? m.login.passkeyCancelled : err instanceof ApiError ? err.message : m.login.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <form className="card login" onSubmit={submit}>
       <div className="brand">
@@ -36,6 +51,9 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
       </div>
       {error && <div className="note err" role="alert">{error}</div>}
       <button className="btn primary" type="submit" disabled={busy || !password}>{m.login.submit}</button>
+      {passkey && !passkeyBlocker() && (
+        <button className="btn outline" type="button" disabled={busy} onClick={usePasskey}>{m.login.passkey}</button>
+      )}
     </form>
   );
 }

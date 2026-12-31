@@ -178,6 +178,21 @@ legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; colo
 .check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--primary); }
 
+/* user menu and profile */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-border); font-family: var(--sans); font-weight: 600; object-fit: cover; }
+.user-menu { position: relative; }
+.user-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 180px; padding: 6px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.user-menu-list button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.user-menu-list button:hover, .user-menu-list button:focus-visible { background: var(--info-bg); outline: none; }
+.profile { width: 100%; max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.profile-form { display: flex; flex-direction: column; gap: 14px; }
+.passkey { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.file-btn { position: relative; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--primary-hover); outline-offset: 1px; }
+.btn.link:disabled { background: transparent; color: var(--text-4); }
+
 .login { max-width: 380px; margin: 12vh auto 0; }
 .empty { padding: 16px; border: 1px dashed var(--control-border); border-radius: 8px; color: var(--text-2); font-size: 13px; }
 .banner { padding: 10px 14px; border-radius: 8px; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-border); font-size: 13px; }

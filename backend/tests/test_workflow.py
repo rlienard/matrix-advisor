@@ -184,7 +184,7 @@ def _set_language(c, lang):
 
 def test_api_messages_follow_the_global_language(client):
     p = _props(client)[("Contractors", "Finance_DB")]
-    assert client.get("/api/auth/me").json() == {"user": "admin", "language": "fr"}
+    assert client.get("/api/auth/me").json() == {"user": "admin", "language": "fr", "picture": None, "passkey": False}
     r = client.put(f"/api/proposals/{p['id']}/edit", json={"acl": "permit everything"})
     assert r.json()["detail"] == "La SGACL contient des erreurs."  # French by default, as before
     cfg = client.get("/api/config").json()
@@ -199,7 +199,8 @@ def test_api_messages_follow_the_global_language(client):
     analysis = client.post(f"/api/proposals/{p['id']}/analyse", json={"acl": "permit tcp dst eq 1433"}).json()
     assert analysis["validation"]["infos"] == ["No final “deny ip”: the default policy of the cell or the matrix applies."]
     client.post("/api/auth/logout")
-    assert client.get("/api/auth/me").json() == {"user": None, "language": "en"}  # login page language
+    me = client.get("/api/auth/me").json()
+    assert (me["user"], me["language"]) == (None, "en")  # login page language
     assert client.get("/api/status").json()["detail"] == "Authentication required."
     assert client.post("/api/auth/login", json={"password": "x"}).json() == {"detail": "Incorrect password."}
 

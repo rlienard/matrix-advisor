@@ -1,13 +1,16 @@
-import type { Status } from "../types";
+import type { Me, Status } from "../types";
 import { useI18n } from "../i18n";
+import UserMenu from "./UserMenu";
 
 export type Service = "collector" | "ise" | "llm";
 
 interface Props {
   status: Status | null;
-  view: "dash" | "settings";
+  view: "dash" | "settings" | "profile";
+  me: Me;
   onToggleView: () => void;
   onOpenSettings: (tab?: Service) => void;
+  onOpenProfile: () => void;
   onLogout: () => void;
 }
 
@@ -22,7 +25,7 @@ export function servicesDown(status: Status | null): Service[] {
   return down;
 }
 
-export default function Header({ status, view, onToggleView, onOpenSettings, onLogout }: Props) {
+export default function Header({ status, view, me, onToggleView, onOpenSettings, onOpenProfile, onLogout }: Props) {
   const { m } = useI18n();
   const h = m.header;
   const names: Record<Service, string> = { collector: "NetFlow", ise: "Cisco ISE", llm: m.settings.llm.label };
@@ -40,14 +43,14 @@ export default function Header({ status, view, onToggleView, onOpenSettings, onL
           <span className={`dot ${!status ? "" : down.length ? "off" : "on"}`} />
           {h.services}{label}
         </button>
-        <button type="button" className="btn" onClick={onToggleView} aria-pressed={view === "settings"}>
+        <button type="button" className="btn" onClick={onToggleView}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
             <path d="M2 4h7M13 4h1M2 12h1M7 12h7M2 8h3M9 8h5" />
             <circle cx="11" cy="4" r="1.8" /><circle cx="5" cy="12" r="1.8" /><circle cx="7" cy="8" r="1.8" />
           </svg>
-          {view === "settings" ? h.backToDashboard : h.settings}
+          {view === "dash" ? h.settings : h.backToDashboard}
         </button>
-        <button type="button" className="btn link" onClick={onLogout}>{h.logout}</button>
+        <UserMenu me={me} onOpenProfile={onOpenProfile} onLogout={onLogout} />
       </div>
     </header>
   );

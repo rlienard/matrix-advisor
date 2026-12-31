@@ -300,3 +300,20 @@ export interface IseNode {
   services: string[];
   pxgrid: boolean;
 }
+
+// GET /api/auth/me for a signed-in user; ``picture`` is a version, null without a picture.
+export interface Me {
+  user: string;
+  picture: string | null;
+}
+
+export interface UserProfile {
+  username: string;
+  email: string;
+  picture: string | null;
+  password_from_env: boolean;
+  password_min_length: number;
+  passkeys: {
+    id: string; name: string; host: string; synced: boolean; created_at: string; last_used_at: string | null;
+  }[];
+}

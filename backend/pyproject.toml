@@ -18,6 +18,7 @@ dependencies = [
   "websockets>=12",
   "itsdangerous>=2.2",
   "cryptography>=42",
+  "webauthn>=3,<4",
 ]
 
 [project.optional-dependencies]

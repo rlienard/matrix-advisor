@@ -36,7 +36,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const text = await res.text();
   const body = text ? JSON.parse(text) : {};
   if (!res.ok) {
-    if (res.status === 401 && path !== "/auth/login") onUnauthorized();
+    if (res.status === 401 && !path.startsWith("/auth/")) onUnauthorized();
     throw new ApiError(res.status, body);
   }
   return body as T;
@@ -44,4 +44,5 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 
 export const get = <T,>(path: string) => api<T>(path);
 export const post = <T,>(path: string, json: unknown = {}) => api<T>(path, { method: "POST", json });
+export const del = <T,>(path: string) => api<T>(path, { method: "DELETE" });
 export const put = <T,>(path: string, json: unknown = {}) => api<T>(path, { method: "PUT", json });

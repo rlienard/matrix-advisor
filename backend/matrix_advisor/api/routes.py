@@ -55,7 +55,7 @@ def login(body: LoginBody, request: Request, response: Response):
         time.sleep(1)
         raise HTTPException(401, _t(request, "wrong_password"))
     auth.login(request, response)
-    return {"user": "admin"}
+    return {"user": ctx(request).profile.username}
 
 
 @router.post("/auth/logout")
@@ -66,8 +66,10 @@ def logout(response: Response):
 
 @router.get("/auth/me")
 def me(request: Request):
-    # The language is public: the login page needs it before authentication.
-    return {"user": auth.current_user(request), "language": auth.lang(request)}
+    # The language and the availability of passkeys are public: the login page needs them.
+    user = auth.current_user(request)
+    return {"user": user, "language": auth.lang(request), "picture": ctx(request).profile.picture if user else None,
+            "passkey": request.app.state.passkeys.available(request)}
 
 
 def _localized(value, lang: str):
@@ -367,6 +369,8 @@ def get_config(request: Request, _: str = Depends(auth.require_user)):
 @router.put("/config")
 def put_config(body: ConfigBody, request: Request, user: str = Depends(auth.require_user)):
     c = ctx(request)
+    if isinstance(body.config.get("server"), dict):  # changed from the user menu only, with the current password
+        body.config["server"].pop("admin_password", None)
     try:
         c.config.save(body.config)
     except ValidationError as e:
