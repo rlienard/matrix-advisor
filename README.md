@@ -163,6 +163,16 @@ services:
       - "ise.example.local:192.0.2.10"
 ```
 
+If the log says *GitHub API rate limit reached*, other users of your public address (VPN, office) have
+used up the anonymous quota. Create a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to *Public
+repositories* with no other permission, then store it in the VM (the command asks for it, so that it stays
+out of the shell history). To go back, delete the file; an expired token is ignored with a message.
+
+```bash
+limactl shell --workdir / matrix-advisor -- bash -c 'umask 077; mkdir -p ~/.config/matrix-advisor; read -rsp "Token: " t; echo "$t" >~/.config/matrix-advisor/github-token'
+```
+
 Without a GPU, the demo still works: if the LLM does not answer in time, proposals carry the
 heuristic analysis (badge *Heuristic*). The demo starts in French; switch to English in
 Settings › Language.
