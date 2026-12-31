@@ -14,12 +14,17 @@
 # Settings specific to this VM (e.g. extra_hosts for a lab ISE without DNS) go in an optional Compose
 # file outside the checkout, applied last: ~/.config/matrix-advisor/compose.local.yml
 #
+# GitHub allows 60 anonymous API requests per hour and per public address, shared with everyone behind
+# it (VPN, office). An optional read-only token in ~/.config/matrix-advisor/github-token avoids that limit.
+#
 # Logs: journalctl --user -u matrix-advisor-update -f
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/matrix-advisor
-LOCAL_COMPOSE=${XDG_CONFIG_HOME:-$HOME/.config}/matrix-advisor/compose.local.yml
+CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/matrix-advisor
+LOCAL_COMPOSE=$CONFIG_DIR/compose.local.yml
+TOKEN_FILE=$CONFIG_DIR/github-token
 UNIT=matrix-advisor-update
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:8080/healthz}
 COMPOSE=(docker compose -f docker-compose.yml -f deploy/lima/docker-compose.lima.yml)
@@ -34,10 +39,53 @@ github_repo() {
   git remote get-url origin | sed -E 's#^(https://|git@)github\.com[:/]##; s#\.git$##'
 }
 
+# One API request: prints the HTTP status, writes the headers and the body to $2 and $3. The token ($4,
+# may be empty) goes through a file descriptor: on the command line, other users could read it.
+api_request() {
+  curl -sS --max-time 20 -H "Accept: application/vnd.github+json" -D "$2" -o "$3" -w '%{http_code}' \
+    --config <([ -z "$4" ] || printf 'header = "Authorization: Bearer %s"\n' "$4") "$1"
+}
+
+header() { # value of header $1 in file $2
+  tr -d '\r' <"$2" | sed -n "s/^$1: *//Ip" | tail -1
+}
+
+# Prints the body of an API answer. On failure, logs the reason (on stderr) and returns 1.
+api_get() {
+  local tmp=$1 url="https://api.github.com/$2" token="" status reset
+  if [ -f "$TOKEN_FILE" ]; then
+    token=$(tr -d '[:space:]' <"$TOKEN_FILE")
+    [[ $token =~ ^[A-Za-z0-9_]+$ ]] || { log "$TOKEN_FILE does not hold a token, ignoring it" >&2; token=""; }
+  fi
+  status=$(api_request "$url" "$tmp/headers" "$tmp/body" "$token") ||
+    { log "GitHub API unreachable, retrying later" >&2; return 1; }
+  if [ "$status" = 401 ] && [ -n "$token" ]; then
+    log "GitHub refused the token in $TOKEN_FILE (expired or revoked?), trying without it" >&2
+    status=$(api_request "$url" "$tmp/headers" "$tmp/body" "") ||
+      { log "GitHub API unreachable, retrying later" >&2; return 1; }
+    token=""
+  fi
+  case "$status" in
+    200) cat "$tmp/body"; return 0 ;;
+    403|429)
+      if [ "$(header x-ratelimit-remaining "$tmp/headers")" = 0 ]; then
+        reset=$(header x-ratelimit-reset "$tmp/headers")
+        log "GitHub API rate limit reached ($(header x-ratelimit-limit "$tmp/headers") requests per hour)," \
+          "retrying until it resets at $(date -d "@$reset" +%H:%M 2>/dev/null || echo "an unknown time")." \
+          "$([ -n "$token" ] || echo "A token in $TOKEN_FILE raises it (see README).")" >&2
+        return 1
+      fi ;;
+  esac
+  log "GitHub API answered HTTP $status, retrying later" >&2
+  return 1
+}
+
 # Aggregated state of the GitHub check runs of a commit: success, pending, failure or none.
 ci_state() {
-  curl -fsS --max-time 20 -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/$(github_repo)/commits/$1/check-runs?per_page=100" |
+  local tmp body
+  tmp=$(mktemp -d)
+  body=$(api_get "$tmp" "repos/$(github_repo)/commits/$1/check-runs?per_page=100") || { rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp"
   python3 -c '
 import json, sys
 runs = json.load(sys.stdin)["check_runs"]
@@ -49,7 +97,7 @@ elif all(r["conclusion"] in ("success", "neutral", "skipped") for r in runs):
     print("success")
 else:
     print("failure")
-'
+' <<<"$body"
 }
 
 wait_healthy() {
@@ -140,7 +188,7 @@ main() {
     if [ "$target" = "$deployed" ] || [ "$target" = "$skipped" ]; then
       return 0
     fi
-    state=$(ci_state "$target") || { log "GitHub API unreachable, retrying later"; return 0; }
+    state=$(ci_state "$target") || return 0  # the reason is logged
     case "$state" in
       success) ;;
       pending|none) log "waiting for CI on ${target:0:7}"; return 0 ;;
