@@ -20,6 +20,8 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__
 from .agent.actions import Actions
 from .agent.advisor import Advisor, LLMHolder
+from .api.passkeys import Passkeys
+from .api.profile import router as profile_router
 from .api.routes import router
 from .config import ConfigStore, default_config_path
 from .ingest.pipeline import IngestPipeline
@@ -28,6 +30,7 @@ from .integrations.splunk import SplunkExporter
 from .integrations.threat_intel import ThreatIntel
 from .ise.service import ISEService
 from .ops import Backups, metrics_text
+from .profile import ProfileStore
 from .store import Store
 
 log = logging.getLogger("matrix_advisor")
@@ -45,6 +48,7 @@ class Context:
     pipeline: IngestPipeline
     splunk: SplunkExporter
     threat_intel: ThreatIntel
+    profile: ProfileStore
 
 
 def build_context(config_path: str | None = None, store_path: str | None = None) -> Context:
@@ -69,7 +73,8 @@ def build_context(config_path: str | None = None, store_path: str | None = None)
     # Flows wait for the SGT table (tags exported in flow records) and the endpoint context (pxGrid).
     pipeline = IngestPipeline(config, store, resolver,
                               ready=lambda: ise.context_ready and bool(ise.matrix.sgts))
-    return Context(config, store, resolver, ise, llm, advisor, actions, pipeline, splunk, threat_intel)
+    return Context(config, store, resolver, ise, llm, advisor, actions, pipeline, splunk, threat_intel,
+                   ProfileStore(path.parent))
 
 
 def _first_run_secrets(config: ConfigStore) -> None:
@@ -114,11 +119,13 @@ def create_app(context: Context | None = None, start_workers: bool = True) -> Fa
     app = FastAPI(title="Matrix Advisor", version=__version__, lifespan=lifespan)
     app.state.ctx = ctx
     app.state.backups = backups
+    app.state.passkeys = Passkeys(ctx.profile)
     origins = ctx.config.settings.server.cors_origins
     if origins:
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
                            allow_methods=["*"], allow_headers=["*"])
     app.include_router(router)
+    app.include_router(profile_router)
 
     @app.get("/healthz")
     def healthz():

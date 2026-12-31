@@ -287,6 +287,21 @@ See [deploy/config.example.yaml](deploy/config.example.yaml). Main keys:
 | `threat_intel.enabled` / `threat_intel.feeds` | `false` / `[]` | Feeds (http(s) URL or absolute path, one IP/CIDR per line) checked against the addresses of each pair |
 | `threat_intel.lookback_days` | `7` | Addresses of the last N days are checked; a match makes the proposal high risk |
 
+## User account
+
+The user menu (top right) opens *My profile*:
+
+- **User name, e-mail, picture**: the user name signs decisions and the audit log. The e-mail address is only
+  stored, no message is sent.
+- **Password** (12 characters or more): the change signs out the other sessions, stores a scrypt hash in
+  `secrets.json` and deletes `initial-admin-password`. A password set with `MA_ADMIN_PASSWORD` can only be
+  changed there.
+- **Passkeys**: sign in with Touch ID, Windows Hello, a phone or a security key. They need HTTPS and a DNS
+  name, or `localhost`; an IP address does not work. A passkey belongs to the host name it was created on.
+
+Forgotten password, without a passkey: remove `server.admin_password` from `secrets.json` (and from
+`config.yaml` if it is written there), then restart. A new one is generated in `initial-admin-password`.
+
 ## API
 
 The UI only uses the REST API (`/api/...`, session cookie). Interactive docs at `/docs`.
@@ -295,7 +310,7 @@ Main endpoints: `GET /api/dashboard`, `GET /api/proposals`, `POST /api/proposals
 `POST /api/proposals/{id}/reject`, `POST /api/ise/sync`, `GET|PUT /api/config`,
 `POST /api/config/test/{llm|ise|pxgrid|collector|splunk|threat_intel}`, `POST /api/ise/pxgrid-nodes`, `POST /api/llm/models`,
 `GET /api/ise/certificates`, `POST /api/ise/certificates/upload`, `POST /api/ise/pxgrid/certificate`,
-`GET /api/audit`.
+`GET /api/audit`, `GET|PUT /api/profile` (`/picture`, `/password`, `/passkeys`), `POST /api/auth/passkey`.
 
 ## Development
 

@@ -6,7 +6,7 @@ Both are configured with environment variables, like the other deployment settin
   ``Authorization: Bearer <token>``. Without it the endpoint does not exist.
 - ``MA_BACKUP_HOURS`` (default 24, 0 disables), ``MA_BACKUP_KEEP`` (default 7), ``MA_BACKUP_DIR``
   (default ``backups`` next to the DuckDB file): a backup folder holds a copy of the database, the
-  configuration and ``secrets.json``, readable by the owner only.
+  configuration, ``secrets.json`` and the user profile, readable by the owner only.
 
 Metrics carry counts, durations and states only: no IP address, SGT pair or secret.
 """
@@ -133,7 +133,7 @@ class Backups:
         return sorted(p for p in self.directory.iterdir() if p.is_dir() and p.name.startswith(BACKUP_PREFIX))
 
     def run_once(self) -> Path:
-        """Write one backup folder (database, configuration, secrets) and prune the oldest ones."""
+        """Write one backup folder (database, configuration, secrets, profile) and prune the oldest ones."""
         self.directory.mkdir(parents=True, exist_ok=True)
         os.chmod(self.directory, 0o700)
         target = self.directory / f"{BACKUP_PREFIX}{utcnow():%Y%m%d-%H%M%S-%f}"
@@ -143,7 +143,8 @@ class Backups:
         try:
             self.ctx.store.backup(partial / Path(self.ctx.store.path).name)
             config = self.ctx.config
-            for src in (config.path, config.secrets_path):
+            profile = self.ctx.profile
+            for src in (config.path, config.secrets_path, profile.path, profile.picture_path):
                 if src.exists():
                     shutil.copy2(src, partial / src.name)
             for f in partial.iterdir():

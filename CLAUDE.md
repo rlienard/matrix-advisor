@@ -27,12 +27,15 @@ backend/matrix_advisor/
   policy/              acl.py (SGACL parse/validate), matrix.py (coverage), impact.py (shared-contract impact)
   agent/               advisor.py (proposals), risk.py (heuristics), llm.py (providers + IP guard), prompts.py,
                        actions.py (approve/reject/edit and ISE writes)
-  api/                 routes.py (REST), auth.py (single admin, signed cookie)
+  profile.py           administrator profile: user name (audit actor), e-mail, picture, passkeys (<data>/profile.json)
+  api/                 routes.py (REST), auth.py (single admin, signed cookie, password hash), profile.py (user menu),
+                       passkeys.py (WebAuthn, host taken from the request)
   ops.py               Prometheus /metrics (MA_METRICS_TOKEN) and scheduled backups (MA_BACKUP_*)
   main.py              wiring, background workers, static UI
 backend/tests/         pytest; test_workflow.py runs the full flow against the ISE simulator, test_pxgrid_ws.py the
                        STOMP subscription; fixtures/acl_parity.json is shared with frontend/tests
-frontend/src/          React + TS: components/{Dashboard,Sankey,Trend,PairPanel,Settings,Header,Login}.tsx,
+frontend/src/          React + TS: components/{Dashboard,Sankey,Trend,PairPanel,Settings,Header,UserMenu,Profile,Login}.tsx,
+                       webauthn.ts (passkeys),
                        acl.ts mirrors policy/acl.py for live feedback, messages.ts + i18n.tsx (FR/EN, useI18n)
 simulators/ise_sim/    fake ISE (ERS, deployment nodes, pxGrid REST + STOMP pubsub, /sim/conflict|session|reset|state)
 simulators/flowgen/    IPFIX generator with the demo scenarios (no dependencies; --sgt adds CTS group tags)

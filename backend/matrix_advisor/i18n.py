@@ -16,6 +16,30 @@ DEFAULT: Lang = "fr"
 CATALOG: dict[str, dict[Lang, str]] = {
     # authentication
     "auth_required": {"fr": "Authentification requise.", "en": "Authentication required."},
+    "password_from_env": {
+        "fr": "Le mot de passe est défini par la variable d’environnement MA_ADMIN_PASSWORD : changez-le là.",
+        "en": "The password is set by the MA_ADMIN_PASSWORD environment variable: change it there.",
+    },
+    "password_length": {"fr": "Le nouveau mot de passe doit compter entre {min} et {max} caractères.",
+                        "en": "The new password must have between {min} and {max} characters."},
+    "profile_username_invalid": {"fr": "Nom d’utilisateur invalide : 1 à 64 caractères, « system » est réservé.",
+                                 "en": "Invalid user name: 1 to 64 characters, “system” is reserved."},
+    "profile_email_invalid": {"fr": "Adresse e-mail invalide.", "en": "Invalid e-mail address."},
+    "profile_picture_invalid": {"fr": "Image refusée : PNG, JPEG ou WebP de {kb} Ko au plus.",
+                                "en": "Picture rejected: PNG, JPEG or WebP, {kb} KB at most."},
+    "passkey_name_invalid": {"fr": "Donnez un nom à la clé d’accès (64 caractères au plus).",
+                             "en": "Give the passkey a name (64 characters at most)."},
+    "passkey_exists": {"fr": "Cette clé d’accès est déjà enregistrée.", "en": "This passkey is already registered."},
+    "passkey_unknown": {"fr": "Clé d’accès inconnue de Matrix Advisor.", "en": "Passkey unknown to Matrix Advisor."},
+    "passkey_refused": {"fr": "Clé d’accès refusée : la vérification a échoué.",
+                        "en": "Passkey rejected: the verification failed."},
+    "passkey_expired": {"fr": "La demande a expiré. Recommencez.", "en": "The request has expired. Try again."},
+    "passkey_needs_https": {"fr": "Les clés d’accès demandent HTTPS (ou localhost).",
+                            "en": "Passkeys need HTTPS (or localhost)."},
+    "passkey_needs_name": {
+        "fr": "Les clés d’accès ne fonctionnent pas sur une adresse IP : ouvrez l’application par son nom.",
+        "en": "Passkeys do not work on an IP address: open the application by its name.",
+    },
     "wrong_password": {"fr": "Mot de passe incorrect.", "en": "Incorrect password."},
     # proposals
     "proposal_not_found": {"fr": "Proposition introuvable.", "en": "Proposal not found."},

@@ -3,47 +3,55 @@ import { get, post, setUnauthorizedHandler } from "./api";
 import Dashboard from "./components/Dashboard";
 import Header, { type Service } from "./components/Header";
 import Login from "./components/Login";
+import Profile from "./components/Profile";
 import Settings from "./components/Settings";
 import { useI18n } from "./i18n";
 import type { Lang } from "./messages";
-import type { Status } from "./types";
+import type { Me, Status } from "./types";
 
 export default function App() {
-  const [user, setUser] = useState<string | null | undefined>(undefined);
-  const [view, setView] = useState<"dash" | "settings">("dash");
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [passkey, setPasskey] = useState(false);
+  const [view, setView] = useState<"dash" | "settings" | "profile">("dash");
   const [settingsTab, setSettingsTab] = useState<Service | undefined>(undefined);
   const [status, setStatus] = useState<Status | null>(null);
   const { lang, setLang } = useI18n();
 
-  useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
-    get<{ user: string | null; language: Lang }>("/auth/me")
+  const loadMe = useCallback(() =>
+    get<{ user: string | null; picture: string | null; language: Lang; passkey: boolean }>("/auth/me")
       .then((r) => {
         setLang(r.language);
-        setUser(r.user);
+        setPasskey(r.passkey);
+        setMe(r.user ? { user: r.user, picture: r.picture } : null);
       })
-      .catch(() => setUser(null));
-  }, [setLang]);
+      .catch(() => setMe(null)), [setLang]);
 
+  useEffect(() => {
+    setUnauthorizedHandler(() => setMe(null));
+    loadMe();
+  }, [loadMe]);
+
+  const signedIn = !!me;
   const refreshStatus = useCallback(() => {
     get<Status>("/status").then(setStatus).catch(() => undefined);
   }, [lang]); // error messages in the status come back in the UI language
 
   useEffect(() => {
-    if (!user) return;
+    if (!signedIn) return;
     refreshStatus();
     const t = setInterval(refreshStatus, 15000);
     return () => clearInterval(t);
-  }, [user, refreshStatus]);
+  }, [signedIn, refreshStatus]);
 
-  if (user === undefined) return null;
-  if (!user) return <Login onLogin={() => setUser("admin")} />;
+  if (me === undefined) return null;
+  if (!me) return <Login passkey={passkey} onLogin={loadMe} />;
 
   return (
     <div className="shell">
       <Header
         status={status}
         view={view}
+        me={me}
         onToggleView={() => {
           setSettingsTab(undefined);
           setView(view === "dash" ? "settings" : "dash");
@@ -52,13 +60,17 @@ export default function App() {
           setSettingsTab(tab);
           setView("settings");
         }}
+        onOpenProfile={() => setView("profile")}
         onLogout={async () => {
           await post("/auth/logout");
-          setUser(null);
+          setView("dash");
+          await loadMe();
         }}
       />
       {view === "dash" ? (
         <Dashboard status={status} />
+      ) : view === "profile" ? (
+        <Profile onChanged={(p) => setMe({ user: p.username, picture: p.picture })} />
       ) : (
         <Settings key={settingsTab ?? "default"} status={status} initialTab={settingsTab} onChanged={refreshStatus} />
       )}

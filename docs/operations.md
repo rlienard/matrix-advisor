@@ -65,8 +65,8 @@ readiness depends on seeing rare flows.
 
 A backup folder is written every `MA_BACKUP_HOURS` (default 24, `0` disables), the first one 10
 minutes after start. It holds a consistent copy of the database taken while the app runs, plus
-`config.yaml` and `secrets.json`, in `MA_BACKUP_DIR` (default `/data/backups`), readable by the
-owner only (folder 0700, files 0600). The newest `MA_BACKUP_KEEP` (default 7) are kept. Ingest and
+`config.yaml`, `secrets.json` and the user profile (`profile.json`, `profile-picture`), in
+`MA_BACKUP_DIR` (default `/data/backups`), readable by the owner only (folder 0700, files 0600). The newest `MA_BACKUP_KEEP` (default 7) are kept. Ingest and
 the API pause while the database is copied. Each backup is audited.
 
 The volume holds secrets: copy `/data/backups` off the host with the same care as `secrets.json`.
@@ -80,6 +80,7 @@ docker compose stop matrix-advisor
 docker compose run --rm --entrypoint sh matrix-advisor -c '
   b=/data/backups/backup-YYYYMMDD-HHMMSS-ffffff &&
   cp "$b/matrix-advisor.duckdb" /data/matrix-advisor.duckdb && rm -f /data/matrix-advisor.duckdb.wal &&
-  cp "$b/config.yaml" "$b/secrets.json" /data/'
+  cp "$b/config.yaml" "$b/secrets.json" /data/ &&
+  for f in profile.json profile-picture; do [ ! -f "$b/$f" ] || cp "$b/$f" /data/; done'
 docker compose start matrix-advisor
 ```
