@@ -193,7 +193,10 @@ legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; colo
 .file-btn:focus-within { outline: 2px solid var(--primary-hover); outline-offset: 1px; }
 .btn.link:disabled { background: transparent; color: var(--text-4); }
 
+/* Keeps the top margin of the login card inside the page: no scrollbar, no gap above the background. */
+#root { display: flow-root; }
 .login { max-width: 380px; margin: 12vh auto 0; }
+.login-password { display: flex; flex-direction: column; gap: 12px; }
 .empty { padding: 16px; border: 1px dashed var(--control-border); border-radius: 8px; color: var(--text-2); font-size: 13px; }
 .banner { padding: 10px 14px; border-radius: 8px; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-border); font-size: 13px; }
 .banner.err { background: #3a1e24; color: var(--bad-fg); border-color: #7a3542; }
